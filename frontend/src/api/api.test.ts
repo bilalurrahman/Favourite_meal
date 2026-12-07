@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, searchMeals } from './api.ts'
-import type { Meal } from './types.ts'
+import { addFavorite, ApiError, searchMeals } from './api.ts'
+import type { Favorite, Meal } from './types.ts'
 
 const fetchMock = vi.fn<typeof fetch>()
 
@@ -86,5 +86,40 @@ describe('searchMeals', () => {
     fetchMock.mockRejectedValue(abortError)
 
     await expect(searchMeals('teriyaki')).rejects.toBe(abortError)
+  })
+})
+
+describe('addFavorite', () => {
+  const casseroleFavorite: Favorite = {
+    mealId: '52772',
+    name: 'Teriyaki Chicken Casserole',
+    category: 'Chicken',
+    area: 'Japanese',
+    thumbnailUrl: 'https://www.themealdb.com/images/media/meals/wvpsxx1468256321.jpg',
+    addedAtUtc: '2026-12-07T10:00:00.123Z',
+  }
+
+  it('US02-1 api: sends a POST with a JSON body { mealId } and resolves with the favorite', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(casseroleFavorite, 201))
+
+    await expect(addFavorite('52772')).resolves.toEqual(casseroleFavorite)
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('/api/favorites')
+    expect(init?.method).toBe('POST')
+    expect(new Headers(init?.headers).get('Content-Type')).toBe('application/json')
+    expect(JSON.parse(String(init?.body))).toEqual({ mealId: '52772' })
+  })
+
+  it('US02-2 api: a 409 rejects with ApiError ALREADY_FAVORITE', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({ code: 'ALREADY_FAVORITE', message: 'This meal is already in your favorites.' }, 409),
+    )
+
+    const error = await addFavorite('52772').catch((e: unknown) => e)
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error).toMatchObject({ status: 409, code: 'ALREADY_FAVORITE' })
   })
 })

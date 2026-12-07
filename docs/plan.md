@@ -134,9 +134,12 @@ frontend/
 ## Database setup
 
 - At startup, `DatabaseInitializer` resolves the relative `Data Source` against `ContentRootPath`,
-  creates `App_Data/`, and runs `CREATE TABLE IF NOT EXISTS Favorites (MealId TEXT PRIMARY KEY,
-  Name TEXT NOT NULL, Category TEXT NULL, Area TEXT NULL, ThumbnailUrl TEXT NULL, AddedAtUtc TEXT
-  NOT NULL)`. There's no migration tool, since there's one table.
+  creates `App_Data/`, and runs `CREATE TABLE IF NOT EXISTS Favorites (MealId TEXT NOT NULL PRIMARY
+  KEY, Name TEXT NOT NULL, Category TEXT NULL, Area TEXT NULL, ThumbnailUrl TEXT NULL, AddedAtUtc
+  TEXT NOT NULL)`. There's no migration tool, since there's one table.
+- `MealId` states `NOT NULL` because SQLite lets a primary key that isn't `INTEGER` hold NULL.
+  Added in US02, the first story that writes rows (approved 2026-12-07). A `favorites.db` created
+  before then keeps the old table, so delete it once; it is recreated at startup.
 - `.gitignore` covers `App_Data/`, `bin/`, `obj/`, `node_modules/` and `dist/`, so no DB or
   secrets get committed.
 - Tests: `ApiFactory` points the connection string at a unique temp file for each factory. It

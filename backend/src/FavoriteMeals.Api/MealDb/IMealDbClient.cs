@@ -9,4 +9,10 @@ namespace FavoriteMeals.Api.MealDb;
 public interface IMealDbClient
 {
     Task<IReadOnlyList<MealSummary>> SearchByNameAsync(string text, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Returns the meal with this id, using the id TheMealDB answers with, or null when
+    /// TheMealDB does not know the id.
+    /// </summary>
+    Task<MealSummary?> LookupByIdAsync(string mealId, CancellationToken cancellationToken);
 }

@@ -142,4 +142,99 @@ public class MealDbClientTests
         Assert.Equal(TimeSpan.FromSeconds(5), httpClient.Timeout);
         Assert.Equal(new Uri(BaseUrl), httpClient.BaseAddress);
     }
+
+    [Fact]
+    public async Task US02_1_Lookup_RequestsTheMealById()
+    {
+        var handler = StubHttpMessageHandler.Returning(Fixture.Read("lookup-hit.json"));
+        var client = CreateClient(handler);
+
+        await client.LookupByIdAsync("52772", CancellationToken.None);
+
+        var uri = Assert.Single(handler.RequestedUris);
+        Assert.Equal($"{BaseUrl}lookup.php?i=52772", uri.AbsoluteUri);
+    }
+
+    [Fact]
+    public async Task US02_1_Lookup_Hit_ReturnsTheMealWithTheCanonicalId()
+    {
+        // The fixture is TheMealDB's answer to lookup.php?i=052772: it ignores the leading zero.
+        var client = CreateClient(StubHttpMessageHandler.Returning(Fixture.Read("lookup-hit.json")));
+
+        var meal = await client.LookupByIdAsync("052772", CancellationToken.None);
+
+        Assert.Equal(
+            new MealSummary(
+                "52772",
+                "Teriyaki Chicken Casserole",
+                "Chicken",
+                "Japanese",
+                "https://www.themealdb.com/images/media/meals/wvpsxx1468256321.jpg"),
+            meal);
+    }
+
+    [Theory]
+    [InlineData("lookup-not-found.json")]
+    [InlineData("lookup-invalid-id.json")]
+    public async Task US02_3_Lookup_UnknownOrInvalidId_ReturnsNull(string fixtureName)
+    {
+        var client = CreateClient(StubHttpMessageHandler.Returning(Fixture.Read(fixtureName)));
+
+        var meal = await client.LookupByIdAsync("99999999", CancellationToken.None);
+
+        Assert.Null(meal);
+    }
+
+    [Fact]
+    public async Task US02_3_Lookup_EmptyMealsArray_ReturnsNull()
+    {
+        var client = CreateClient(StubHttpMessageHandler.Returning("""{ "meals": [] }"""));
+
+        var meal = await client.LookupByIdAsync("52772", CancellationToken.None);
+
+        Assert.Null(meal);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    public async Task US02_4_Lookup_Non2xxStatus_ThrowsMealDbUnavailable(HttpStatusCode status)
+    {
+        var client = CreateClient(StubHttpMessageHandler.Returning("{}", status));
+
+        await Assert.ThrowsAsync<MealDbUnavailableException>(
+            () => client.LookupByIdAsync("52772", CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task US02_4_Lookup_NetworkError_ThrowsMealDbUnavailable()
+    {
+        var client = CreateClient(StubHttpMessageHandler.Throwing(new HttpRequestException("No route to host")));
+
+        await Assert.ThrowsAsync<MealDbUnavailableException>(
+            () => client.LookupByIdAsync("52772", CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task US02_4_Lookup_Timeout_ThrowsMealDbUnavailable()
+    {
+        var client = CreateClient(StubHttpMessageHandler.Throwing(new TaskCanceledException()));
+
+        await Assert.ThrowsAsync<MealDbUnavailableException>(
+            () => client.LookupByIdAsync("52772", CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData("<html>not json</html>")]
+    [InlineData("{}")]
+    [InlineData("""{ "meals": "Something else" }""")]
+    [InlineData("""{ "meals": 42 }""")]
+    [InlineData("""{ "meals": [ { "strMeal": "No id" } ] }""")]
+    public async Task US02_4_Lookup_UnreadableJson_ThrowsMealDbUnavailable(string body)
+    {
+        var client = CreateClient(StubHttpMessageHandler.Returning(body));
+
+        await Assert.ThrowsAsync<MealDbUnavailableException>(
+            () => client.LookupByIdAsync("52772", CancellationToken.None));
+    }
 }

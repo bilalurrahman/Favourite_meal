@@ -1,19 +1,21 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, searchMeals } from '../api/api.ts'
-import type { Meal } from '../api/types.ts'
+import { addFavorite, ApiError, searchMeals } from '../api/api.ts'
+import type { Favorite, Meal } from '../api/types.ts'
 import { SearchPage } from './SearchPage.tsx'
 
 vi.mock('../api/api.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api/api.ts')>()
-  return { ...actual, searchMeals: vi.fn() }
+  return { ...actual, searchMeals: vi.fn(), addFavorite: vi.fn() }
 })
 
 const searchMealsMock = vi.mocked(searchMeals)
+const addFavoriteMock = vi.mocked(addFavorite)
 
 afterEach(() => {
   searchMealsMock.mockReset()
+  addFavoriteMock.mockReset()
 })
 
 const salmon: Meal = {
@@ -42,6 +44,17 @@ function deferred<T>() {
   return { promise, resolve }
 }
 
+const casseroleFavorite: Favorite = {
+  mealId: casserole.mealId,
+  name: casserole.name,
+  category: casserole.category,
+  area: casserole.area,
+  thumbnailUrl: casserole.thumbnailUrl,
+  addedAtUtc: '2026-12-07T10:00:00.123Z',
+}
+
+const ADD_FAILED = 'Could not add this meal. Please try again.'
+
 function renderPage() {
   const user = userEvent.setup()
   render(<SearchPage />)
@@ -50,6 +63,20 @@ function renderPage() {
     input: screen.getByLabelText('Meal name'),
     button: screen.getByRole('button', { name: 'Search' }),
   }
+}
+
+/** Renders the page and searches, so the cards for `meals` are on screen. */
+async function renderWithResults(meals: Meal[]) {
+  searchMealsMock.mockResolvedValue(meals)
+  const page = renderPage()
+  await page.user.type(page.input, 'teriyaki')
+  await page.user.click(page.button)
+  const cards = await screen.findAllByRole('article')
+  return { ...page, cards }
+}
+
+function addButtonOf(card: HTMLElement) {
+  return within(card).getByRole('button', { name: 'Add to favorites' })
 }
 
 describe('SearchPage', () => {
@@ -186,5 +213,107 @@ describe('SearchPage', () => {
     first.resolve([salmon])
     await Promise.resolve()
     expect(screen.queryByRole('heading', { name: 'Honey Teriyaki Salmon' })).not.toBeInTheDocument()
+  })
+
+  it('US02-1 clicking "Add to favorites" saves the meal, and its card shows "Saved" without a reload', async () => {
+    addFavoriteMock.mockResolvedValue(casseroleFavorite)
+    const { user, cards } = await renderWithResults([salmon, casserole])
+    const [salmonCard, casseroleCard] = cards
+
+    await user.click(addButtonOf(casseroleCard))
+
+    expect(await within(casseroleCard).findByRole('button', { name: 'Saved' })).toBeDisabled()
+    expect(within(casseroleCard).queryByRole('button', { name: 'Add to favorites' })).not.toBeInTheDocument()
+    expect(addButtonOf(salmonCard)).toBeEnabled()
+    expect(addFavoriteMock).toHaveBeenCalledTimes(1)
+    expect(addFavoriteMock).toHaveBeenCalledWith('52772')
+    expect(searchMealsMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('US02-1 the button is disabled while the request is pending', async () => {
+    const pending = deferred<Favorite>()
+    addFavoriteMock.mockReturnValue(pending.promise)
+    const { user, cards } = await renderWithResults([casserole])
+    const [casseroleCard] = cards
+
+    await user.click(addButtonOf(casseroleCard))
+
+    expect(addButtonOf(casseroleCard)).toBeDisabled()
+    pending.resolve(casseroleFavorite)
+    expect(await within(casseroleCard).findByRole('button', { name: 'Saved' })).toBeDisabled()
+    expect(addFavoriteMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('US02-2 when the API says the meal is already a favorite, the card shows "Saved"', async () => {
+    addFavoriteMock.mockRejectedValue(
+      new ApiError(409, 'ALREADY_FAVORITE', 'This meal is already in your favorites.'),
+    )
+    const { user, cards } = await renderWithResults([casserole])
+    const [casseroleCard] = cards
+
+    await user.click(addButtonOf(casseroleCard))
+
+    expect(await within(casseroleCard).findByRole('button', { name: 'Saved' })).toBeDisabled()
+    expect(within(casseroleCard).queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('US02-3 when the meal is no longer available, only that card says so', async () => {
+    addFavoriteMock.mockRejectedValue(new ApiError(404, 'MEAL_NOT_FOUND', 'This meal could not be found.'))
+    const { user, cards } = await renderWithResults([salmon, casserole])
+    const [salmonCard, casseroleCard] = cards
+
+    await user.click(addButtonOf(casseroleCard))
+
+    expect(await within(casseroleCard).findByRole('alert')).toHaveTextContent(
+      'This meal is no longer available.',
+    )
+    expect(within(salmonCard).queryByRole('alert')).not.toBeInTheDocument()
+    expect(within(casseroleCard).queryByRole('button', { name: 'Saved' })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['a 502', new ApiError(502, 'UPSTREAM_UNAVAILABLE', 'The meal service is unavailable right now.')],
+    ['a network failure', new ApiError(0, 'NETWORK_ERROR', 'Could not reach the server.')],
+    ['an unexpected response', new ApiError(500, 'UNEXPECTED_RESPONSE', 'Unexpected response.')],
+  ])('US02-4 when adding fails with %s, only that card shows the error', async (_label, error) => {
+    addFavoriteMock.mockRejectedValue(error)
+    const { user, cards } = await renderWithResults([salmon, casserole])
+    const [salmonCard, casseroleCard] = cards
+
+    await user.click(addButtonOf(casseroleCard))
+
+    expect(await within(casseroleCard).findByRole('alert')).toHaveTextContent(ADD_FAILED)
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(within(salmonCard).queryByRole('alert')).not.toBeInTheDocument()
+    expect(addButtonOf(casseroleCard)).toBeEnabled()
+  })
+
+  it('US02-4 trying again after a failure clears the error and saves the meal', async () => {
+    addFavoriteMock
+      .mockRejectedValueOnce(new ApiError(502, 'UPSTREAM_UNAVAILABLE', 'Try again.'))
+      .mockResolvedValueOnce(casseroleFavorite)
+    const { user, cards } = await renderWithResults([casserole])
+    const [casseroleCard] = cards
+
+    await user.click(addButtonOf(casseroleCard))
+    await within(casseroleCard).findByRole('alert')
+    await user.click(addButtonOf(casseroleCard))
+
+    expect(await within(casseroleCard).findByRole('button', { name: 'Saved' })).toBeDisabled()
+    expect(within(casseroleCard).queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('US02-4 a new search clears the errors shown on the previous cards', async () => {
+    addFavoriteMock.mockRejectedValue(new ApiError(502, 'UPSTREAM_UNAVAILABLE', 'Try again.'))
+    const { user, button, cards } = await renderWithResults([casserole])
+
+    await user.click(addButtonOf(cards[0]))
+    await within(cards[0]).findByRole('alert')
+    await user.click(button)
+
+    await waitFor(() => expect(searchMealsMock).toHaveBeenCalledTimes(2))
+    const [casseroleCard] = await screen.findAllByRole('article')
+    expect(within(casseroleCard).queryByRole('alert')).not.toBeInTheDocument()
+    expect(addButtonOf(casseroleCard)).toBeEnabled()
   })
 })

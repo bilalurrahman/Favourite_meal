@@ -122,47 +122,49 @@ Scaffolding only. No story behavior.
 
 ### Backend
 
-- [ ] [US02-3] Save fixtures for a lookup hit and `"Invalid ID"`. Implement
+- [x] [Plan] Make `Favorites.MealId` `NOT NULL` (`MealId TEXT NOT NULL PRIMARY KEY`).
+  Test: `Setup_Database_CreatesFavoritesTable` expects `MealId` to be not null.
+- [x] [US02-3] Save fixtures for a lookup hit and `"Invalid ID"`. Implement
   `MealDbClient.LookupByIdAsync`:
   - A hit returns `MealSummary` with the canonical `idMeal`.
   - `meals: null` returns `null`.
   - The `"Invalid ID"` string returns `null`.
   - A failure throws `MealDbUnavailableException`.
-- [ ] [US02-1] Add `FixedTimeProvider`, `FavoritesRepository.ExistsAsync` and `TryAddAsync`
+- [x] [US02-1] Add `FixedTimeProvider`, `FavoritesRepository.ExistsAsync` and `TryAddAsync`
   (`INSERT … ON CONFLICT(MealId) DO NOTHING`), `FavoritesService.AddAsync`, and
   `POST /api/favorites`. Tests:
   - It returns 201 with exactly the six favorite properties, and `addedAtUtc` matches
     `yyyy-MM-ddTHH:mm:ss.fffZ`.
   - The row is stored (read through `TestDatabase`).
-- [ ] [US02-1] The stored name and picture come from the lookup, even when the request body
+- [x] [US02-1] The stored name and picture come from the lookup, even when the request body
   also sends `name` or `thumbnailUrl`.
-- [ ] [US02-2] Posting a meal that's already a favorite returns 409 `ALREADY_FAVORITE` in the
+- [x] [US02-2] Posting a meal that's already a favorite returns 409 `ALREADY_FAVORITE` in the
   error shape. There's still one row, and the client isn't called.
-- [ ] [US02-2] Posting `052772` after `52772` returns 409, and there's still one row. The
+- [x] [US02-2] Posting `052772` after `52772` returns 409, and there's still one row. The
   `ON CONFLICT` path catches this case.
-- [ ] [US02-3] When the fake lookup returns `null`, the API returns 404 `MEAL_NOT_FOUND` and no
+- [x] [US02-3] When the fake lookup returns `null`, the API returns 404 `MEAL_NOT_FOUND` and no
   rows are stored.
-- [ ] [US02-4] When the fake throws `MealDbUnavailableException`, the API returns 502
+- [x] [US02-4] When the fake throws `MealDbUnavailableException`, the API returns 502
   `UPSTREAM_UNAVAILABLE` and no rows are stored.
-- [ ] [§4] A missing body, malformed JSON, or a blank or non-numeric `mealId` returns 400
+- [x] [§4] A missing body, malformed JSON, or a blank or non-numeric `mealId` returns 400
   `INVALID_REQUEST` in the error shape. This uses `InvalidModelStateResponseFactory` plus the
   check in the controller.
-- [ ] [§4] An 11-digit `mealId` returns 400 `INVALID_REQUEST`, the client isn't called, and no
+- [x] [§4] An 11-digit `mealId` returns 400 `INVALID_REQUEST`, the client isn't called, and no
   rows are stored. A 10-digit `mealId` reaches the lookup.
-- [ ] [US02-5] Add a meal through factory A and dispose it. Factory B, on the same DB file,
+- [x] [US02-5] Add a meal through factory A and dispose it. Factory B, on the same DB file,
   still has the row.
 
 ### Frontend
 
-- [ ] [US02-1] Add `addFavorite(mealId)`. Test in `api.test.ts`: it sends a POST with a JSON
+- [x] [US02-1] Add `addFavorite(mealId)`. Test in `api.test.ts`: it sends a POST with a JSON
   body `{ mealId }` and `Content-Type: application/json`.
-- [ ] [US02-1] Add an "Add to favorites" button to search cards. It's disabled while the
+- [x] [US02-1] Add an "Add to favorites" button to search cards. It's disabled while the
   request is pending, and on 201 the card switches to "Saved" without a reload.
-- [ ] [US02-2] If the API returns 409, the card shows "Saved".
-- [ ] [US02-3] If the API returns 404, that card shows "This meal is no longer available."
-- [ ] [US02-4] If the API returns 502 or any other failure, only that card shows "Could not add
+- [x] [US02-2] If the API returns 409, the card shows "Saved".
+- [x] [US02-3] If the API returns 404, that card shows "This meal is no longer available."
+- [x] [US02-4] If the API returns 502 or any other failure, only that card shows "Could not add
   this meal. Please try again."
-- [ ] [US02] Verify:
+- [x] [US02] Verify:
   - Run the four build and test commands.
   - Check by hand: add a favorite, add it again in a second tab, restart the backend, then
     search again and confirm the meal shows "Saved".

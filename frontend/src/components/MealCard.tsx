@@ -6,7 +6,7 @@ export type MealCardMeal = Pick<Meal, 'name' | 'category' | 'area' | 'thumbnailU
 
 export interface MealCardProps {
   meal: MealCardMeal
-  /** Buttons for this card, such as "Saved". */
+  /** Buttons for this card, such as "Add to favorites" or "Saved". */
   actions?: ReactNode
   /** An error about this card only. */
   error?: ReactNode

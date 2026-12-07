@@ -27,6 +27,25 @@ public sealed class MealDbClient(HttpClient httpClient) : IMealDbClient
         };
     }
 
+    public async Task<MealSummary?> LookupByIdAsync(string mealId, CancellationToken cancellationToken)
+    {
+        using var document = await GetJsonAsync(
+            $"lookup.php?i={Uri.EscapeDataString(mealId)}",
+            cancellationToken);
+
+        var meals = GetMeals(document);
+        return meals.ValueKind switch
+        {
+            JsonValueKind.Null => null,
+            // TheMealDB's answer to a blank or non-numeric id (spec section 3).
+            JsonValueKind.String when meals.ValueEquals(InvalidIdAnswer) => null,
+            JsonValueKind.Array => meals.EnumerateArray().Select(ReadMeal).FirstOrDefault(),
+            _ => throw Unreadable("'meals' is neither an array, null nor \"Invalid ID\"."),
+        };
+    }
+
+    private const string InvalidIdAnswer = "Invalid ID";
+
     private async Task<JsonDocument> GetJsonAsync(string requestUri, CancellationToken cancellationToken)
     {
         try

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { searchMeals } from '../api/api.ts'
+import { addFavorite, ApiError, searchMeals } from '../api/api.ts'
 import type { Meal } from '../api/types.ts'
 import { MealCard } from '../components/MealCard.tsx'
 import styles from './SearchPage.module.css'
@@ -7,15 +7,22 @@ import styles from './SearchPage.module.css'
 const MIN_QUERY_LENGTH = 2
 const MAX_QUERY_LENGTH = 100
 
+const ADD_FAILED = 'Could not add this meal. Please try again.'
+const MEAL_GONE = 'This meal is no longer available.'
+
 type SearchState =
   | { status: 'idle' }
   | { status: 'loading' }
   | { status: 'failed' }
   | { status: 'done'; query: string; meals: Meal[] }
 
+/** An "Add to favorites" click that is still running or has failed, kept per card. */
+type AddState = { status: 'pending' } | { status: 'failed'; message: string }
+
 export function SearchPage() {
   const [text, setText] = useState('')
   const [search, setSearch] = useState<SearchState>({ status: 'idle' })
+  const [adds, setAdds] = useState<Record<string, AddState>>({})
   const runningSearch = useRef<AbortController | null>(null)
 
   // Stop a running search when the page goes away.
@@ -35,6 +42,7 @@ export function SearchPage() {
     const controller = new AbortController()
     runningSearch.current = controller
     setSearch({ status: 'loading' })
+    setAdds({})
 
     try {
       const meals = await searchMeals(query, controller.signal)
@@ -42,6 +50,67 @@ export function SearchPage() {
     } catch {
       if (!controller.signal.aborted) setSearch({ status: 'failed' })
     }
+  }
+
+  async function handleAdd(mealId: string) {
+    setAdds((current) => ({ ...current, [mealId]: { status: 'pending' } }))
+
+    try {
+      await addFavorite(mealId)
+      markSaved(mealId)
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'ALREADY_FAVORITE') {
+        markSaved(mealId)
+        return
+      }
+
+      const message = error instanceof ApiError && error.code === 'MEAL_NOT_FOUND' ? MEAL_GONE : ADD_FAILED
+      setAdds((current) => ({ ...current, [mealId]: { status: 'failed', message } }))
+    }
+  }
+
+  function markSaved(mealId: string) {
+    setSearch((current) =>
+      current.status === 'done'
+        ? {
+            ...current,
+            meals: current.meals.map((meal) =>
+              meal.mealId === mealId ? { ...meal, isFavorite: true } : meal,
+            ),
+          }
+        : current,
+    )
+    setAdds((current) => {
+      const next = { ...current }
+      delete next[mealId]
+      return next
+    })
+  }
+
+  function actionsFor(meal: Meal) {
+    if (meal.isFavorite) {
+      return (
+        <button className={styles.savedButton} type="button" disabled>
+          Saved
+        </button>
+      )
+    }
+
+    return (
+      <button
+        className={styles.addButton}
+        type="button"
+        disabled={adds[meal.mealId]?.status === 'pending'}
+        onClick={() => void handleAdd(meal.mealId)}
+      >
+        Add to favorites
+      </button>
+    )
+  }
+
+  function errorFor(meal: Meal) {
+    const add = adds[meal.mealId]
+    return add?.status === 'failed' ? add.message : undefined
   }
 
   return (
@@ -85,16 +154,7 @@ export function SearchPage() {
         <ul className={styles.results}>
           {search.meals.map((meal) => (
             <li key={meal.mealId}>
-              <MealCard
-                meal={meal}
-                actions={
-                  meal.isFavorite ? (
-                    <button className={styles.savedButton} type="button" disabled>
-                      Saved
-                    </button>
-                  ) : undefined
-                }
-              />
+              <MealCard meal={meal} actions={actionsFor(meal)} error={errorFor(meal)} />
             </li>
           ))}
         </ul>
