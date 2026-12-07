@@ -1,0 +1,209 @@
+# Favorite Meals: tasks
+
+Built from `docs/plan.md` (approved 2026-12-07) and `docs/spec.md` v1.1.
+
+How to use this list:
+
+- Each task is done test-first. Write the failing test or tests first, with the tag in the test
+  name, then write the code. Tick the box only when those tests pass and the build is clean.
+- The tag in brackets says what the task satisfies:
+  - `US0X-N` is an acceptance criterion.
+  - `§4` is a rule from the spec's section 4, "Additional rules".
+  - `NFR` is a requirement from section 7.
+  - `Setup` is scaffolding.
+  - `Plan` is a default or a supporting test from `docs/plan.md`.
+- Each group ends with a verification task. Don't tick it without the command output.
+
+## Setup (branch `feature/setup`)
+
+Scaffolding only. No story behavior.
+
+- [ ] [Setup] Add a root `.gitignore` for `bin/`, `obj/`, `App_Data/`, `node_modules/` and `dist/`.
+- [ ] [Setup] Create `backend/FavoriteMeals.slnx` and `backend/src/FavoriteMeals.Api`, a Web API
+  using controllers on .NET 10 with nullable enabled. Give it one `http` profile on
+  `http://localhost:5080`, and add `Dapper` and `Microsoft.Data.Sqlite`.
+  Check: `dotnet build backend` passes with no warnings.
+- [ ] [Setup] Create `backend/tests/FavoriteMeals.Api.Tests` (xUnit), reference the API project,
+  add `Microsoft.AspNetCore.Mvc.Testing`, and add `public partial class Program` to the API.
+  Check: `dotnet test backend` runs.
+- [ ] [Setup] Add `appsettings.json` with `ConnectionStrings:Favorites`
+  (`Data Source=App_Data/favorites.db`) and `TheMealDb:BaseUrl`. Register
+  `TimeProvider.System`.
+- [ ] [Setup] Add `SqliteConnectionFactory` and `DatabaseInitializer`. At startup, the
+  initializer resolves the data source against `ContentRootPath`, creates `App_Data/`, and
+  runs `CREATE TABLE IF NOT EXISTS Favorites (…)` using the columns from spec section 5.
+- [ ] [Setup] Add `ApiFactory` in `Infrastructure/`. It points each factory at its own temp DB
+  file and calls `SqliteConnection.ClearAllPools()` before deleting the file on dispose. Also
+  add `TestDatabase`, a test-only helper with parameterized SQL to insert and read `Favorites`
+  rows.
+  Test: `Setup_Database_CreatesFavoritesTable`.
+- [ ] [Setup] Add `/health` with the built-in `AddHealthChecks()` and `MapHealthChecks("/health")`.
+  Test: `Setup_Health_Returns200`.
+- [ ] [Setup] Create `frontend/` from the Vite `react-ts` template.
+  - Add the dev packages `vitest`, `jsdom`, `@testing-library/react`,
+    `@testing-library/user-event` and `@testing-library/jest-dom`.
+  - Set the `test` script to `vitest`.
+  - Configure Vitest in `vite.config.ts` with `environment: "jsdom"` and a setup file that
+    loads `jest-dom`.
+  - Test: `Setup: App renders`.
+- [ ] [Setup] Add a Vite dev-server proxy that sends `/api` to `http://localhost:5080`.
+- [ ] [Setup] Verify:
+  - Run every command in the `CLAUDE.md` table and fix the table if any of them differ.
+  - Start the backend and confirm `favorites.db` is created in
+    `backend/src/FavoriteMeals.Api/App_Data/` and that `git status` doesn't show it.
+
+## US01: Search meals (branch `feature/US01-search-meals`)
+
+### Backend
+
+- [ ] [US01-1, US01-3] Add the client's first search behavior:
+  - Save trimmed copies of the real TheMealDB responses (search hit, `meals: null`) under
+    `Fixtures/`, and add `StubHttpMessageHandler`.
+  - Implement `IMealDbClient.SearchByNameAsync`. It maps `idMeal`, `strMeal`, `strCategory`,
+    `strArea` and `strMealThumb`, turns blank values into `null`, returns an empty list when
+    `meals` is `null`, and URL-encodes the query.
+  - Register it as a typed `HttpClient` with `BaseUrl` and a 5 s timeout.
+- [ ] [US01-4] Handle `MealDbClient` failures, tested with `StubHttpMessageHandler`:
+  - These throw `MealDbUnavailableException`: a non-2xx status, a network error, unreadable
+    JSON, and a timeout. For the timeout, the stub throws `TaskCanceledException` immediately,
+    with no real wait.
+  - A token the caller has already canceled throws `OperationCanceledException`.
+  - The configured timeout, read from `IHttpClientFactory`, is 5 s.
+- [ ] [US01-1] Add `ErrorResponse`, `ErrorCodes` (all seven codes), the `JsonShape` test
+  helper, `FakeMealDbClient`, and the `IMealDbClient` swap in `ApiFactory`. Then add
+  `MealSearchService` and `GET /api/meals/search`.
+  Test: returns 200 with meals whose properties are exactly the six meal properties,
+  `mealId` is a string, `isFavorite` is `false`, and TheMealDB's order is kept.
+- [ ] [US01-2] If `q` is missing, `""`, `" "`, `"a"` or `" a "`, the API returns 400
+  `QUERY_TOO_SHORT` in the error shape, and the client isn't called.
+- [ ] [§4] A `q` of 101 characters after trimming returns 400 `INVALID_REQUEST` and the client
+  isn't called. Exactly 100 returns 200, including when surrounded by spaces. The client
+  receives the trimmed text.
+- [ ] [US01-3] When the fake returns no meals, the API returns 200 with `[]`.
+- [ ] [US01-4, §4] Add `ApiExceptionHandler`:
+  - `MealDbUnavailableException` returns 502 `UPSTREAM_UNAVAILABLE`.
+  - Any other exception returns 500 `INTERNAL_ERROR`.
+  - Both use the error shape. If the request was aborted, nothing is written.
+- [ ] [US01-5] Add `FavoritesRepository.GetFavoriteIdsAsync` (`WHERE MealId IN @Ids`), and have
+  `MealSearchService` set `isFavorite`.
+  Test: seed one row with `TestDatabase`. Only that meal has `isFavorite: true`.
+
+### Frontend
+
+- [ ] [Plan] Add `api/types.ts`, `ApiError` and `searchMeals(q, signal)`. Tests in
+  `api.test.ts`:
+  - `mac & cheese` is sent as `q=mac%20%26%20cheese`.
+  - A 2xx response is parsed.
+  - A non-2xx `{code, message}` response becomes `ApiError` with that status, code and message.
+  - A non-JSON error body becomes `UNEXPECTED_RESPONSE`.
+  - A rejected `fetch` becomes status 0, `NETWORK_ERROR`.
+- [ ] [US01-1, NFR] Add `MealCard`. It shows `<img alt={name}>`, the name, and the category and
+  area (each only if present), plus slots for the actions and the error. Style it with
+  `MealCard.module.css`.
+- [ ] [US01-2] Add the `SearchPage` form:
+  - A labeled input with `maxLength={100}`.
+  - The Search button is disabled under 2 trimmed characters and enabled at 2.
+  - Pressing Enter is blocked the same way.
+- [ ] [US01-6] Show a loading indicator (`role="status"`) while the search is pending, and
+  remove it when the search ends. A new search aborts the previous one.
+- [ ] [US01-1] Show one `MealCard` per result.
+- [ ] [US01-3] With no results, show `No meals found for '{query}'` using the trimmed query.
+- [ ] [US01-4] When a search fails, show "Meal search is unavailable right now. Please try again."
+- [ ] [US01-5] A result with `isFavorite: true` shows a disabled "Saved".
+- [ ] [NFR] `App` renders `SearchPage`. `index.css` gives a single centered column (`max-width`
+  about 640px), with images at `width: 100%`.
+- [ ] [US01] Verify:
+  - Run the four build and test commands.
+  - Check by hand: a one-letter query, `zzqqxx`, a normal search, the network turned off,
+    and a 375px-wide window.
+  - Tick the tasks above.
+
+## US02: Add a meal to favorites (branch `feature/US02-add-favorite`)
+
+### Backend
+
+- [ ] [US02-3] Save fixtures for a lookup hit and `"Invalid ID"`. Implement
+  `MealDbClient.LookupByIdAsync`:
+  - A hit returns `MealSummary` with the canonical `idMeal`.
+  - `meals: null` returns `null`.
+  - The `"Invalid ID"` string returns `null`.
+  - A failure throws `MealDbUnavailableException`.
+- [ ] [US02-1] Add `FixedTimeProvider`, `FavoritesRepository.ExistsAsync` and `TryAddAsync`
+  (`INSERT … ON CONFLICT(MealId) DO NOTHING`), `FavoritesService.AddAsync`, and
+  `POST /api/favorites`. Tests:
+  - It returns 201 with exactly the six favorite properties, and `addedAtUtc` matches
+    `yyyy-MM-ddTHH:mm:ss.fffZ`.
+  - The row is stored (read through `TestDatabase`).
+- [ ] [US02-1] The stored name and picture come from the lookup, even when the request body
+  also sends `name` or `thumbnailUrl`.
+- [ ] [US02-2] Posting a meal that's already a favorite returns 409 `ALREADY_FAVORITE` in the
+  error shape. There's still one row, and the client isn't called.
+- [ ] [US02-2] Posting `052772` after `52772` returns 409, and there's still one row. The
+  `ON CONFLICT` path catches this case.
+- [ ] [US02-3] When the fake lookup returns `null`, the API returns 404 `MEAL_NOT_FOUND` and no
+  rows are stored.
+- [ ] [US02-4] When the fake throws `MealDbUnavailableException`, the API returns 502
+  `UPSTREAM_UNAVAILABLE` and no rows are stored.
+- [ ] [§4] A missing body, malformed JSON, or a blank or non-numeric `mealId` returns 400
+  `INVALID_REQUEST` in the error shape. This uses `InvalidModelStateResponseFactory` plus the
+  check in the controller.
+- [ ] [§4] An 11-digit `mealId` returns 400 `INVALID_REQUEST`, the client isn't called, and no
+  rows are stored. A 10-digit `mealId` reaches the lookup.
+- [ ] [US02-5] Add a meal through factory A and dispose it. Factory B, on the same DB file,
+  still has the row.
+
+### Frontend
+
+- [ ] [US02-1] Add `addFavorite(mealId)`. Test in `api.test.ts`: it sends a POST with a JSON
+  body `{ mealId }` and `Content-Type: application/json`.
+- [ ] [US02-1] Add an "Add to favorites" button to search cards. It's disabled while the
+  request is pending, and on 201 the card switches to "Saved" without a reload.
+- [ ] [US02-2] If the API returns 409, the card shows "Saved".
+- [ ] [US02-3] If the API returns 404, that card shows "This meal is no longer available."
+- [ ] [US02-4] If the API returns 502 or any other failure, only that card shows "Could not add
+  this meal. Please try again."
+- [ ] [US02] Verify:
+  - Run the four build and test commands.
+  - Check by hand: add a favorite, add it again in a second tab, restart the backend, then
+    search again and confirm the meal shows "Saved".
+  - Tick the tasks above.
+
+## US03: View and remove favorites (branch `feature/US03-my-favorites`)
+
+### Backend
+
+- [ ] [US03-1] Add `FavoritesRepository.GetAllAsync` (`ORDER BY AddedAtUtc DESC, rowid DESC`),
+  `FavoritesService.ListAsync`, and `GET /api/favorites`. Test: three adds with
+  `FixedTimeProvider` moving forward come back newest first, each with exactly the six
+  favorite properties.
+- [ ] [US03-2] An empty DB returns 200 with `[]`.
+- [ ] [US03-3] Add `FavoritesRepository.DeleteAsync` and `DELETE /api/favorites/{mealId}`. It
+  returns 204 with an empty body, and the row is gone.
+- [ ] [US03-4] Deleting a meal that isn't a favorite returns 404 `FAVORITE_NOT_FOUND` in the
+  error shape.
+- [ ] [US03-5] With seeded rows and a fake that throws on every call, `GET /api/favorites`
+  returns 200 with the data, and the client is never called.
+
+### Frontend
+
+- [ ] [US03-1, US03-3] Add `getFavorites()` and `removeFavorite(mealId)`. Tests in
+  `api.test.ts`:
+  - `getFavorites` parses the list.
+  - `removeFavorite` sends a DELETE to `/api/favorites/{encoded id}` and resolves on 204
+    without reading a body.
+- [ ] [US03-1] Add `useHashRoute` and a nav with "Search" (`#/`) and "My favorites"
+  (`#/favorites`). `App` switches pages by the hash.
+- [ ] [US03-1] `FavoritesPage` loads on mount with a loading indicator, then shows cards in API
+  order with picture, name, category and area.
+- [ ] [US03-2] With no favorites, show "No favorites yet. Search for a meal to add one."
+- [ ] [US03-3] On "Remove", the card disappears without a reload when the API returns 204, and
+  also when it returns 404.
+- [ ] [Plan] If removing fails any other way, that card shows "Could not remove this meal.
+  Please try again."
+- [ ] [Plan] If the list fails to load, the page shows "Could not load your favorites. Please try
+  again."
+- [ ] [US03] Verify:
+  - Run the four build and test commands.
+  - Check by hand: view the list, remove a favorite, an empty list, the favorites page with
+    the network turned off, and a 375px-wide window.
+  - Tick the tasks above.
