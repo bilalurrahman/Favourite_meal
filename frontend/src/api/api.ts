@@ -1,0 +1,76 @@
+import type { ApiErrorBody, Meal } from './types.ts'
+
+/**
+ * Every failed call rejects with an ApiError, except an aborted one, which rejects
+ * with the original AbortError. `code` is the backend's error code, or one of two
+ * codes that exist only here: NETWORK_ERROR (status 0) and UNEXPECTED_RESPONSE.
+ */
+export class ApiError extends Error {
+  readonly status: number
+  readonly code: string
+
+  constructor(status: number, code: string, message: string) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.code = code
+  }
+}
+
+export function searchMeals(query: string, signal?: AbortSignal): Promise<Meal[]> {
+  return request<Meal[]>(`/api/meals/search?q=${encodeURIComponent(query)}`, { signal })
+}
+
+async function request<T>(url: string, init: RequestInit): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(url, init)
+  } catch (error) {
+    if (isAbortError(error)) throw error
+    throw new ApiError(0, 'NETWORK_ERROR', 'Could not reach the server.')
+  }
+
+  if (!response.ok) {
+    throw await toApiError(response)
+  }
+
+  try {
+    return (await response.json()) as T
+  } catch (error) {
+    if (isAbortError(error)) throw error
+    throw unexpectedResponse(response.status)
+  }
+}
+
+async function toApiError(response: Response): Promise<ApiError> {
+  try {
+    const body: unknown = await response.json()
+    if (isApiErrorBody(body)) {
+      return new ApiError(response.status, body.code, body.message)
+    }
+  } catch (error) {
+    if (isAbortError(error)) throw error
+  }
+  return unexpectedResponse(response.status)
+}
+
+function unexpectedResponse(status: number): ApiError {
+  return new ApiError(status, 'UNEXPECTED_RESPONSE', `Unexpected response from the server (HTTP ${status}).`)
+}
+
+function isApiErrorBody(body: unknown): body is ApiErrorBody {
+  return (
+    typeof body === 'object' &&
+    body !== null &&
+    typeof (body as Record<string, unknown>).code === 'string' &&
+    typeof (body as Record<string, unknown>).message === 'string'
+  )
+}
+
+function isAbortError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { name?: unknown }).name === 'AbortError'
+  )
+}
