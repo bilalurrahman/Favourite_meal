@@ -1,6 +1,6 @@
 # Favorite Meals: Specification
 
-Version 1.0. This file is the source of truth for what the application does.
+Version 1.1. This file is the source of truth for what the application does.
 If the code and this file disagree, one of them must be fixed in the same PR.
 
 ## 1. Goal
@@ -43,6 +43,10 @@ Rules:
 
 - Only the backend calls TheMealDB. The frontend never calls it directly.
 - Upstream timeout is 5 seconds. No retries in version 1.
+- Lookup with a blank or non-numeric ID returns {"meals":"Invalid ID"}
+  (a string). Treat it as not found.
+- Lookup ignores leading zeros (052772 returns idMeal 52772). Always
+  store the idMeal from the response.
 
 ## 4. Backend API contract
 
@@ -82,6 +86,16 @@ Favorites returned by `GET /api/favorites` also include `addedAtUtc`
 `POST /api/favorites` body: `{ "mealId": "52772" }`. The backend looks the meal
 up by ID in TheMealDB and stores what it finds. It never trusts a name or
 picture sent by the client.
+
+Additional rules:
+- POST /api/favorites returns the favorite shape (with addedAtUtc,
+  without isFavorite).
+- POST checks the local database first. An existing favorite returns
+  409 without calling TheMealDB.
+- 400 INVALID_REQUEST: missing or malformed body, mealId that is not
+  1 to 10 digits, or q longer than 100 characters after trimming.
+- 400 QUERY_TOO_SHORT also applies when q is missing.
+- 500 INTERNAL_ERROR: any unhandled error.
 
 ## 5. Data model
 
