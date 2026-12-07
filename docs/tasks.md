@@ -56,63 +56,63 @@ Scaffolding only. No story behavior.
 
 ### Backend
 
-- [ ] [US01-1, US01-3] Add the client's first search behavior:
+- [x] [US01-1, US01-3] Add the client's first search behavior:
   - Save trimmed copies of the real TheMealDB responses (search hit, `meals: null`) under
     `Fixtures/`, and add `StubHttpMessageHandler`.
   - Implement `IMealDbClient.SearchByNameAsync`. It maps `idMeal`, `strMeal`, `strCategory`,
     `strArea` and `strMealThumb`, turns blank values into `null`, returns an empty list when
     `meals` is `null`, and URL-encodes the query.
   - Register it as a typed `HttpClient` with `BaseUrl` and a 5 s timeout.
-- [ ] [US01-4] Handle `MealDbClient` failures, tested with `StubHttpMessageHandler`:
+- [x] [US01-4] Handle `MealDbClient` failures, tested with `StubHttpMessageHandler`:
   - These throw `MealDbUnavailableException`: a non-2xx status, a network error, unreadable
     JSON, and a timeout. For the timeout, the stub throws `TaskCanceledException` immediately,
     with no real wait.
   - A token the caller has already canceled throws `OperationCanceledException`.
   - The configured timeout, read from `IHttpClientFactory`, is 5 s.
-- [ ] [US01-1] Add `ErrorResponse`, `ErrorCodes` (all seven codes), the `JsonShape` test
+- [x] [US01-1] Add `ErrorResponse`, `ErrorCodes` (all seven codes), the `JsonShape` test
   helper, `FakeMealDbClient`, and the `IMealDbClient` swap in `ApiFactory`. Then add
   `MealSearchService` and `GET /api/meals/search`.
   Test: returns 200 with meals whose properties are exactly the six meal properties,
   `mealId` is a string, `isFavorite` is `false`, and TheMealDB's order is kept.
-- [ ] [US01-2] If `q` is missing, `""`, `" "`, `"a"` or `" a "`, the API returns 400
+- [x] [US01-2] If `q` is missing, `""`, `" "`, `"a"` or `" a "`, the API returns 400
   `QUERY_TOO_SHORT` in the error shape, and the client isn't called.
-- [ ] [§4] A `q` of 101 characters after trimming returns 400 `INVALID_REQUEST` and the client
+- [x] [§4] A `q` of 101 characters after trimming returns 400 `INVALID_REQUEST` and the client
   isn't called. Exactly 100 returns 200, including when surrounded by spaces. The client
   receives the trimmed text.
-- [ ] [US01-3] When the fake returns no meals, the API returns 200 with `[]`.
-- [ ] [US01-4, §4] Add `ApiExceptionHandler`:
+- [x] [US01-3] When the fake returns no meals, the API returns 200 with `[]`.
+- [x] [US01-4, §4] Add `ApiExceptionHandler`:
   - `MealDbUnavailableException` returns 502 `UPSTREAM_UNAVAILABLE`.
   - Any other exception returns 500 `INTERNAL_ERROR`.
   - Both use the error shape. If the request was aborted, nothing is written.
-- [ ] [US01-5] Add `FavoritesRepository.GetFavoriteIdsAsync` (`WHERE MealId IN @Ids`), and have
+- [x] [US01-5] Add `FavoritesRepository.GetFavoriteIdsAsync` (`WHERE MealId IN @Ids`), and have
   `MealSearchService` set `isFavorite`.
   Test: seed one row with `TestDatabase`. Only that meal has `isFavorite: true`.
 
 ### Frontend
 
-- [ ] [Plan] Add `api/types.ts`, `ApiError` and `searchMeals(q, signal)`. Tests in
+- [x] [Plan] Add `api/types.ts`, `ApiError` and `searchMeals(q, signal)`. Tests in
   `api.test.ts`:
   - `mac & cheese` is sent as `q=mac%20%26%20cheese`.
   - A 2xx response is parsed.
   - A non-2xx `{code, message}` response becomes `ApiError` with that status, code and message.
   - A non-JSON error body becomes `UNEXPECTED_RESPONSE`.
   - A rejected `fetch` becomes status 0, `NETWORK_ERROR`.
-- [ ] [US01-1, NFR] Add `MealCard`. It shows `<img alt={name}>`, the name, and the category and
+- [x] [US01-1, NFR] Add `MealCard`. It shows `<img alt={name}>`, the name, and the category and
   area (each only if present), plus slots for the actions and the error. Style it with
   `MealCard.module.css`.
-- [ ] [US01-2] Add the `SearchPage` form:
+- [x] [US01-2] Add the `SearchPage` form:
   - A labeled input with `maxLength={100}`.
   - The Search button is disabled under 2 trimmed characters and enabled at 2.
   - Pressing Enter is blocked the same way.
-- [ ] [US01-6] Show a loading indicator (`role="status"`) while the search is pending, and
+- [x] [US01-6] Show a loading indicator (`role="status"`) while the search is pending, and
   remove it when the search ends. A new search aborts the previous one.
-- [ ] [US01-1] Show one `MealCard` per result.
-- [ ] [US01-3] With no results, show `No meals found for '{query}'` using the trimmed query.
-- [ ] [US01-4] When a search fails, show "Meal search is unavailable right now. Please try again."
-- [ ] [US01-5] A result with `isFavorite: true` shows a disabled "Saved".
-- [ ] [NFR] `App` renders `SearchPage`. `index.css` gives a single centered column (`max-width`
+- [x] [US01-1] Show one `MealCard` per result.
+- [x] [US01-3] With no results, show `No meals found for '{query}'` using the trimmed query.
+- [x] [US01-4] When a search fails, show "Meal search is unavailable right now. Please try again."
+- [x] [US01-5] A result with `isFavorite: true` shows a disabled "Saved".
+- [x] [NFR] `App` renders `SearchPage`. `index.css` gives a single centered column (`max-width`
   about 640px), with images at `width: 100%`.
-- [ ] [US01] Verify:
+- [x] [US01] Verify:
   - Run the four build and test commands.
   - Check by hand: a one-letter query, `zzqqxx`, a normal search, the network turned off,
     and a 375px-wide window.

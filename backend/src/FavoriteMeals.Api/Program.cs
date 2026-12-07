@@ -1,4 +1,7 @@
 using FavoriteMeals.Api.Data;
+using FavoriteMeals.Api.Errors;
+using FavoriteMeals.Api.MealDb;
+using FavoriteMeals.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -17,11 +20,28 @@ builder.Services.AddSingleton(services =>
         DatabaseInitializer.ResolveConnectionString(connectionString, environment.ContentRootPath));
 });
 builder.Services.AddSingleton<DatabaseInitializer>();
+builder.Services.AddSingleton<IFavoritesRepository, FavoritesRepository>();
+builder.Services.AddScoped<MealSearchService>();
+builder.Services.AddExceptionHandler<ApiExceptionHandler>();
+// UseExceptionHandler() needs a fallback to start. ApiExceptionHandler handles
+// every exception, so this ProblemDetails fallback never writes a response.
+builder.Services.AddProblemDetails();
+
+builder.Services.AddHttpClient<IMealDbClient, MealDbClient>((services, client) =>
+{
+    var baseUrl = services.GetRequiredService<IConfiguration>()["TheMealDb:BaseUrl"]
+        ?? throw new InvalidOperationException("'TheMealDb:BaseUrl' is not configured.");
+
+    client.BaseAddress = new Uri(baseUrl);
+    client.Timeout = MealDbClient.Timeout;
+});
 
 var app = builder.Build();
 
 await app.Services.GetRequiredService<DatabaseInitializer>()
     .InitializeAsync(app.Lifetime.ApplicationStopping);
+
+app.UseExceptionHandler();
 
 app.MapControllers();
 app.MapHealthChecks("/health");

@@ -1,0 +1,30 @@
+{
+  "meals": [
+    {
+      "idMeal": "52773",
+      "strMeal": "Honey Teriyaki Salmon",
+      "strMealAlternate": null,
+      "strCategory": "Seafood",
+      "strArea": "Japanese",
+      "strTags": "Fish,Breakfast,DateNight",
+      "strMealThumb": "https://www.themealdb.com/images/media/meals/xxyupu1468262513.jpg",
+      "strYoutube": "https://www.youtube.com/watch?v=4MpYuaJsvRw",
+      "strIngredient1": "Salmon",
+      "strMeasure1": "1 lb",
+      "dateModified": null
+    },
+    {
+      "idMeal": "52772",
+      "strMeal": "Teriyaki Chicken Casserole",
+      "strMealAlternate": null,
+      "strCategory": "Chicken",
+      "strArea": "Japanese",
+      "strTags": "Meat,Casserole",
+      "strMealThumb": "https://www.themealdb.com/images/media/meals/wvpsxx1468256321.jpg",
+      "strYoutube": "https://www.youtube.com/watch?v=4aZr5hZXP_s",
+      "strIngredient1": "soy sauce",
+      "strMeasure1": "3/4 cup",
+      "dateModified": null
+    }
+  ]
+}

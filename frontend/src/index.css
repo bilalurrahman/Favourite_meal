@@ -2,8 +2,37 @@
   font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.5;
   color-scheme: light dark;
+
+  --border: #d6d6dc;
+  --muted: #55575e;
+  --accent: #b4441f;
+  --on-accent: #ffffff;
+  --error: #b3261e;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --border: #3d3e44;
+    --muted: #a9acb3;
+    --accent: #f08a62;
+    --on-accent: #1b1b1f;
+    --error: #f2b8b5;
+  }
 }
 
 body {
   margin: 0;
+}
+
+/* One centered column of cards, which also fits a phone-width screen. */
+#root {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+img {
+  display: block;
+  width: 100%;
+  height: auto;
 }
