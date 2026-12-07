@@ -18,36 +18,36 @@ How to use this list:
 
 Scaffolding only. No story behavior.
 
-- [ ] [Setup] Add a root `.gitignore` for `bin/`, `obj/`, `App_Data/`, `node_modules/` and `dist/`.
-- [ ] [Setup] Create `backend/FavoriteMeals.slnx` and `backend/src/FavoriteMeals.Api`, a Web API
+- [x] [Setup] Add a root `.gitignore` for `bin/`, `obj/`, `App_Data/`, `node_modules/` and `dist/`.
+- [x] [Setup] Create `backend/FavoriteMeals.slnx` and `backend/src/FavoriteMeals.Api`, a Web API
   using controllers on .NET 10 with nullable enabled. Give it one `http` profile on
   `http://localhost:5080`, and add `Dapper` and `Microsoft.Data.Sqlite`.
   Check: `dotnet build backend` passes with no warnings.
-- [ ] [Setup] Create `backend/tests/FavoriteMeals.Api.Tests` (xUnit), reference the API project,
+- [x] [Setup] Create `backend/tests/FavoriteMeals.Api.Tests` (xUnit), reference the API project,
   add `Microsoft.AspNetCore.Mvc.Testing`, and add `public partial class Program` to the API.
   Check: `dotnet test backend` runs.
-- [ ] [Setup] Add `appsettings.json` with `ConnectionStrings:Favorites`
+- [x] [Setup] Add `appsettings.json` with `ConnectionStrings:Favorites`
   (`Data Source=App_Data/favorites.db`) and `TheMealDb:BaseUrl`. Register
   `TimeProvider.System`.
-- [ ] [Setup] Add `SqliteConnectionFactory` and `DatabaseInitializer`. At startup, the
+- [x] [Setup] Add `SqliteConnectionFactory` and `DatabaseInitializer`. At startup, the
   initializer resolves the data source against `ContentRootPath`, creates `App_Data/`, and
   runs `CREATE TABLE IF NOT EXISTS Favorites (…)` using the columns from spec section 5.
-- [ ] [Setup] Add `ApiFactory` in `Infrastructure/`. It points each factory at its own temp DB
+- [x] [Setup] Add `ApiFactory` in `Infrastructure/`. It points each factory at its own temp DB
   file and calls `SqliteConnection.ClearAllPools()` before deleting the file on dispose. Also
   add `TestDatabase`, a test-only helper with parameterized SQL to insert and read `Favorites`
   rows.
   Test: `Setup_Database_CreatesFavoritesTable`.
-- [ ] [Setup] Add `/health` with the built-in `AddHealthChecks()` and `MapHealthChecks("/health")`.
+- [x] [Setup] Add `/health` with the built-in `AddHealthChecks()` and `MapHealthChecks("/health")`.
   Test: `Setup_Health_Returns200`.
-- [ ] [Setup] Create `frontend/` from the Vite `react-ts` template.
+- [x] [Setup] Create `frontend/` from the Vite `react-ts` template.
   - Add the dev packages `vitest`, `jsdom`, `@testing-library/react`,
     `@testing-library/user-event` and `@testing-library/jest-dom`.
   - Set the `test` script to `vitest`.
   - Configure Vitest in `vite.config.ts` with `environment: "jsdom"` and a setup file that
     loads `jest-dom`.
   - Test: `Setup: App renders`.
-- [ ] [Setup] Add a Vite dev-server proxy that sends `/api` to `http://localhost:5080`.
-- [ ] [Setup] Verify:
+- [x] [Setup] Add a Vite dev-server proxy that sends `/api` to `http://localhost:5080`.
+- [x] [Setup] Verify:
   - Run every command in the `CLAUDE.md` table and fix the table if any of them differ.
   - Start the backend and confirm `favorites.db` is created in
     `backend/src/FavoriteMeals.Api/App_Data/` and that `git status` doesn't show it.

@@ -31,10 +31,20 @@ Do not add other frameworks or packages without asking first.
 | Backend build      | `dotnet build backend`                       |
 | Backend tests      | `dotnet test backend`                        |
 | Backend run        | `dotnet run --project backend/src/FavoriteMeals.Api` |
-| Frontend install   | `npm install --prefix frontend`              |
-| Frontend tests     | `npm test --prefix frontend -- --run`        |
+| Frontend install   | `npm ci --prefix frontend`                   |
+| Frontend tests     | `npm test --prefix frontend '--' --run`      |
 | Frontend build     | `npm run build --prefix frontend`            |
 | Frontend run       | `npm run dev --prefix frontend`              |
+
+Notes for Windows (npm 10):
+
+- A bare `npm install --prefix frontend` fails on Windows: npm treats it like
+  `npm i -g` and looks for a `package.json` in the current folder. `npm ci`
+  installs from the lockfile instead. To add a package, name it:
+  `npm install --prefix frontend <package>`.
+- Keep the quotes around `'--'`. Windows PowerShell removes a bare `--`, so
+  `--run` would not reach Vitest and it would start in watch mode. The quoted
+  form works the same in PowerShell and Bash.
 
 If a command changes during scaffolding, update this table in the same commit.
 
