@@ -15,9 +15,10 @@ public sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : I
         Exception exception,
         CancellationToken cancellationToken)
     {
-        if (httpContext.RequestAborted.IsCancellationRequested)
+        var aborted = httpContext.RequestAborted.IsCancellationRequested;
+        if (aborted && exception is OperationCanceledException)
         {
-            // The caller went away, so there is nobody to answer.
+            // The caller went away and the work stopped because of it. Nothing went wrong.
             return true;
         }
 
@@ -42,6 +43,12 @@ public sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : I
         else
         {
             logger.LogError(exception, "Unhandled exception.");
+        }
+
+        if (aborted)
+        {
+            // The error is logged, but the caller went away, so there is nobody to answer.
+            return true;
         }
 
         httpContext.Response.StatusCode = status;

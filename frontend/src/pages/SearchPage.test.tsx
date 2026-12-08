@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { addFavorite, ApiError, searchMeals } from '../api/api.ts'
@@ -127,7 +127,7 @@ describe('SearchPage', () => {
     expect(searchMealsMock).toHaveBeenCalledWith('teriyaki', expect.any(AbortSignal))
   })
 
-  it('US01-2 the input accepts at most 100 characters', async () => {
+  it('Plan the input accepts at most 100 characters', async () => {
     const { user, input } = renderPage()
 
     await user.type(input, 'a'.repeat(101))
@@ -212,8 +212,7 @@ describe('SearchPage', () => {
     expect(firstSignal?.aborted).toBe(true)
     await screen.findByRole('heading', { name: 'Teriyaki Chicken Casserole' })
 
-    first.resolve([salmon])
-    await Promise.resolve()
+    await act(async () => first.resolve([salmon]))
     expect(screen.queryByRole('heading', { name: 'Honey Teriyaki Salmon' })).not.toBeInTheDocument()
   })
 
@@ -332,6 +331,26 @@ describe('SearchPage', () => {
     expect(addButtonOf(casseroleCard)).toBeDisabled()
     pending.resolve(casseroleFavorite)
     expect(await within(casseroleCard).findByRole('button', { name: 'Saved' })).toBeDisabled()
+    expect(addFavoriteMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('US02-1 an add that ends while a new search is loading still shows its card as saved', async () => {
+    const pendingAdd = deferred<Favorite>()
+    addFavoriteMock.mockReturnValue(pendingAdd.promise)
+    const { user, button, cards } = await renderWithResults([casserole])
+
+    await user.click(addButtonOf(cards[0]))
+    const secondSearch = deferred<Meal[]>()
+    searchMealsMock.mockReturnValueOnce(secondSearch.promise)
+    await user.click(button)
+    expect(screen.getByRole('status')).toHaveTextContent('Searching')
+
+    await act(async () => pendingAdd.resolve(casseroleFavorite))
+    // The backend read the favorites before the add was stored, so this result is out of date.
+    await act(async () => secondSearch.resolve([casserole]))
+
+    const [casseroleCard] = await screen.findAllByRole('article')
+    expect(within(casseroleCard).getByRole('button', { name: 'Saved' })).toBeDisabled()
     expect(addFavoriteMock).toHaveBeenCalledTimes(1)
   })
 

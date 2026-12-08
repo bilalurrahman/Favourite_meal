@@ -23,6 +23,9 @@ export function SearchPage() {
   const [text, setText] = useState('')
   const [search, setSearch] = useState<SearchState>({ status: 'idle' })
   const [adds, setAdds] = useState<Record<string, AddState>>({})
+  // Meals saved on this page. A search that was already running when an add ended can still
+  // return them with isFavorite false, so this keeps their cards saved.
+  const [saved, setSaved] = useState<ReadonlySet<string>>(() => new Set())
   const runningSearch = useRef<AbortController | null>(null)
 
   // Stop a running search when the page goes away.
@@ -74,16 +77,7 @@ export function SearchPage() {
   }
 
   function markSaved(mealId: string) {
-    setSearch((current) =>
-      current.status === 'done'
-        ? {
-            ...current,
-            meals: current.meals.map((meal) =>
-              meal.mealId === mealId ? { ...meal, isFavorite: true } : meal,
-            ),
-          }
-        : current,
-    )
+    setSaved((current) => new Set(current).add(mealId))
     setAdds((current) => {
       const next = { ...current }
       delete next[mealId]
@@ -92,7 +86,7 @@ export function SearchPage() {
   }
 
   function actionsFor(meal: Meal) {
-    if (meal.isFavorite) {
+    if (meal.isFavorite || saved.has(meal.mealId)) {
       return (
         <button className={styles.savedButton} type="button" disabled>
           Saved
