@@ -170,6 +170,15 @@ Scaffolding only. No story behavior.
     search again and confirm the meal shows "Saved".
   - Tick the tasks above.
 
+### Review fixes (branch `feature/US02-review-fixes`)
+
+Found by an independent review of US01 and US02 on 2026-12-08.
+
+- [x] [§4] A body sent with a non-JSON `Content-Type` (`text/plain`, form, XML) returns 400
+  `INVALID_REQUEST` in the error shape, not MVC's 415 ProblemDetails.
+- [x] [US02-1, US02-4] A new search keeps adds that are still running: that card's button stays
+  disabled, and the result (saved or error) lands on the card when the add ends.
+
 ## US03: View and remove favorites (branch `feature/US03-my-favorites`)
 
 ### Backend

@@ -42,7 +42,11 @@ export function SearchPage() {
     const controller = new AbortController()
     runningSearch.current = controller
     setSearch({ status: 'loading' })
-    setAdds({})
+    // Errors belong to the old results. An add that is still running stays pending, so its
+    // card can't send a second request, and its result lands on the right card when it ends.
+    setAdds((current) =>
+      Object.fromEntries(Object.entries(current).filter(([, add]) => add.status === 'pending')),
+    )
 
     try {
       const meals = await searchMeals(query, controller.signal)

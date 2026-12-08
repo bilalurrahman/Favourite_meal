@@ -102,7 +102,8 @@ frontend/
       `AddFavoriteResult` to 201 (body only, no single-item GET so no `Location`), 409 or 404.
     - `DELETE {mealId}` returns 204, or 404 `FAVORITE_NOT_FOUND`.
   - `[ApiController]`'s automatic 400 is changed (`InvalidModelStateResponseFactory`) to return
-    `{ code: "INVALID_REQUEST", message }`.
+    `{ code: "INVALID_REQUEST", message }`. MVC's `UnsupportedContentTypeFilter` is removed, so a
+    body that isn't JSON also gets this 400 instead of a 415 (review fix, 2026-12-08).
 - **`IMealDbClient` / `MealDbClient`** is a typed `HttpClient`, `Timeout = 5 s`, with no retries.
   - `SearchByNameAsync(text, ct)` returns `IReadOnlyList<MealSummary>`. `null` meals gives an empty list.
   - `LookupByIdAsync(id, ct)` returns `MealSummary?`. `null` meals or `"Invalid ID"` gives `null`.
