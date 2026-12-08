@@ -47,4 +47,12 @@ public sealed class FavoritesService(IMealDbClient mealDb, IFavoritesRepository 
             ? new AddFavoriteResult.Added(favorite)
             : new AddFavoriteResult.AlreadyFavorite();
     }
+
+    /// <summary>Every favorite, newest first. Reads only the database, never TheMealDB (US03-5).</summary>
+    public Task<IReadOnlyList<Favorite>> ListAsync(CancellationToken cancellationToken) =>
+        favorites.GetAllAsync(cancellationToken);
+
+    /// <summary>Returns false when the meal is not a favorite. Never calls TheMealDB.</summary>
+    public Task<bool> RemoveAsync(string mealId, CancellationToken cancellationToken) =>
+        favorites.DeleteAsync(mealId, cancellationToken);
 }

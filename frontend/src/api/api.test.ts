@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { addFavorite, ApiError, searchMeals } from './api.ts'
+import { addFavorite, ApiError, getFavorites, removeFavorite, searchMeals } from './api.ts'
 import type { Favorite, Meal } from './types.ts'
 
 const fetchMock = vi.fn<typeof fetch>()
@@ -121,5 +121,66 @@ describe('addFavorite', () => {
 
     expect(error).toBeInstanceOf(ApiError)
     expect(error).toMatchObject({ status: 409, code: 'ALREADY_FAVORITE' })
+  })
+})
+
+describe('getFavorites', () => {
+  const favorites: Favorite[] = [
+    {
+      mealId: '53000',
+      name: 'Mystery Stew',
+      category: 'Beef',
+      area: null,
+      thumbnailUrl: null,
+      addedAtUtc: '2026-12-07T10:01:00.000Z',
+    },
+    {
+      mealId: '52772',
+      name: 'Teriyaki Chicken Casserole',
+      category: 'Chicken',
+      area: 'Japanese',
+      thumbnailUrl: 'https://www.themealdb.com/images/media/meals/wvpsxx1468256321.jpg',
+      addedAtUtc: '2026-12-07T10:00:00.000Z',
+    },
+  ]
+
+  it('US03-1 api: requests /api/favorites with the abort signal and resolves with the parsed list', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(favorites))
+    const controller = new AbortController()
+
+    await expect(getFavorites(controller.signal)).resolves.toEqual(favorites)
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('/api/favorites')
+    expect(init?.method ?? 'GET').toBe('GET')
+    expect(init?.signal).toBe(controller.signal)
+  })
+})
+
+describe('removeFavorite', () => {
+  it('US03-3 api: sends a DELETE to /api/favorites/{encoded id} and resolves on 204 without reading a body', async () => {
+    const noContent = new Response(null, { status: 204 })
+    const readBody = vi.spyOn(noContent, 'json')
+    fetchMock.mockResolvedValue(noContent)
+
+    await expect(removeFavorite('a b/c')).resolves.toBeUndefined()
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('/api/favorites/a%20b%2Fc')
+    expect(init?.method).toBe('DELETE')
+    expect(readBody).not.toHaveBeenCalled()
+  })
+
+  it('US03-4 api: a 404 rejects with ApiError FAVORITE_NOT_FOUND', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({ code: 'FAVORITE_NOT_FOUND', message: 'This meal is not in your favorites.' }, 404),
+    )
+
+    const error = await removeFavorite('52772').catch((e: unknown) => e)
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error).toMatchObject({ status: 404, code: 'FAVORITE_NOT_FOUND' })
   })
 })

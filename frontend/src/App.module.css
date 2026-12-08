@@ -1,0 +1,30 @@
+.header {
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.title {
+  margin: 0 0 0.5rem;
+}
+
+.nav {
+  display: flex;
+  gap: 1.25rem;
+}
+
+.navLink {
+  padding: 0.25rem 0 0.5rem;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.navLink:hover {
+  color: inherit;
+}
+
+.navLink[aria-current='page'] {
+  border-bottom-color: var(--accent);
+  color: inherit;
+  font-weight: 600;
+}
