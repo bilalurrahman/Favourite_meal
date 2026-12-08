@@ -30,7 +30,18 @@ export function addFavorite(mealId: string): Promise<Favorite> {
   })
 }
 
-async function request<T>(url: string, init: RequestInit): Promise<T> {
+/** All favorites, newest first. */
+export function getFavorites(signal?: AbortSignal): Promise<Favorite[]> {
+  return request<Favorite[]>('/api/favorites', { signal })
+}
+
+/** Removes a favorite. The 204 response has no body, so none is read. */
+export async function removeFavorite(mealId: string): Promise<void> {
+  await send(`/api/favorites/${encodeURIComponent(mealId)}`, { method: 'DELETE' })
+}
+
+/** Sends the request and returns the response if it is 2xx. Otherwise rejects with an ApiError. */
+async function send(url: string, init: RequestInit): Promise<Response> {
   let response: Response
   try {
     response = await fetch(url, init)
@@ -42,6 +53,13 @@ async function request<T>(url: string, init: RequestInit): Promise<T> {
   if (!response.ok) {
     throw await toApiError(response)
   }
+
+  return response
+}
+
+/** Like `send`, then reads the JSON body. */
+async function request<T>(url: string, init: RequestInit): Promise<T> {
+  const response = await send(url, init)
 
   try {
     return (await response.json()) as T

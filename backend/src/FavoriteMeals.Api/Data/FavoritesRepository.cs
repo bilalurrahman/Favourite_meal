@@ -55,4 +55,43 @@ public sealed class FavoritesRepository(SqliteConnectionFactory connectionFactor
 
         return inserted == 1;
     }
+
+    public async Task<IReadOnlyList<Favorite>> GetAllAsync(CancellationToken cancellationToken)
+    {
+        await using var connection = await connectionFactory.OpenAsync(cancellationToken);
+        var rows = await connection.QueryAsync<FavoriteRow>(new CommandDefinition(
+            """
+            SELECT MealId, Name, Category, Area, ThumbnailUrl, AddedAtUtc
+            FROM Favorites
+            ORDER BY AddedAtUtc DESC, rowid DESC
+            """,
+            cancellationToken: cancellationToken));
+
+        return [.. rows.Select(row => row.ToFavorite())];
+    }
+
+    public async Task<bool> DeleteAsync(string mealId, CancellationToken cancellationToken)
+    {
+        await using var connection = await connectionFactory.OpenAsync(cancellationToken);
+        var deleted = await connection.ExecuteAsync(new CommandDefinition(
+            "DELETE FROM Favorites WHERE MealId = @MealId",
+            new { MealId = mealId },
+            cancellationToken: cancellationToken));
+
+        return deleted == 1;
+    }
+
+    /// <summary>A Favorites row as stored, with <c>AddedAtUtc</c> still as text.</summary>
+    private sealed class FavoriteRow
+    {
+        public string MealId { get; init; } = "";
+        public string Name { get; init; } = "";
+        public string? Category { get; init; }
+        public string? Area { get; init; }
+        public string? ThumbnailUrl { get; init; }
+        public string AddedAtUtc { get; init; } = "";
+
+        public Favorite ToFavorite() =>
+            new(MealId, Name, Category, Area, ThumbnailUrl, UtcTimestamp.Parse(AddedAtUtc));
+    }
 }

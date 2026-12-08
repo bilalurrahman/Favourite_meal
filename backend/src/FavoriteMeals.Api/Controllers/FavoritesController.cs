@@ -13,6 +13,21 @@ public sealed class FavoritesController(FavoritesService favoritesService) : Con
 {
     private const int MaxMealIdLength = 10;
 
+    [HttpGet]
+    public async Task<ActionResult<IReadOnlyList<FavoriteResponse>>> List(CancellationToken cancellationToken)
+    {
+        var favorites = await favoritesService.ListAsync(cancellationToken);
+        return Ok(favorites.Select(FavoriteResponse.From).ToList());
+    }
+
+    [HttpDelete("{mealId}")]
+    public async Task<IActionResult> Remove(string mealId, CancellationToken cancellationToken) =>
+        await favoritesService.RemoveAsync(mealId, cancellationToken)
+            ? NoContent()
+            : NotFound(new ErrorResponse(
+                ErrorCodes.FavoriteNotFound,
+                "This meal is not in your favorites."));
+
     [HttpPost]
     public async Task<ActionResult<FavoriteResponse>> Add(
         // Allow lets a request with no body reach the check below, so it gets INVALID_REQUEST too.

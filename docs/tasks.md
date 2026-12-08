@@ -179,41 +179,41 @@ Found by an independent review of US01 and US02 on 2026-12-08.
 - [x] [US02-1, US02-4] A new search keeps adds that are still running: that card's button stays
   disabled, and the result (saved or error) lands on the card when the add ends.
 
-## US03: View and remove favorites (branch `feature/US03-my-favorites`)
+## US03: View and remove favorites (branch `feature/US03-view-and-remove-favorites`)
 
 ### Backend
 
-- [ ] [US03-1] Add `FavoritesRepository.GetAllAsync` (`ORDER BY AddedAtUtc DESC, rowid DESC`),
+- [x] [US03-1] Add `FavoritesRepository.GetAllAsync` (`ORDER BY AddedAtUtc DESC, rowid DESC`),
   `FavoritesService.ListAsync`, and `GET /api/favorites`. Test: three adds with
   `FixedTimeProvider` moving forward come back newest first, each with exactly the six
   favorite properties.
-- [ ] [US03-2] An empty DB returns 200 with `[]`.
-- [ ] [US03-3] Add `FavoritesRepository.DeleteAsync` and `DELETE /api/favorites/{mealId}`. It
+- [x] [US03-2] An empty DB returns 200 with `[]`.
+- [x] [US03-3] Add `FavoritesRepository.DeleteAsync` and `DELETE /api/favorites/{mealId}`. It
   returns 204 with an empty body, and the row is gone.
-- [ ] [US03-4] Deleting a meal that isn't a favorite returns 404 `FAVORITE_NOT_FOUND` in the
+- [x] [US03-4] Deleting a meal that isn't a favorite returns 404 `FAVORITE_NOT_FOUND` in the
   error shape.
-- [ ] [US03-5] With seeded rows and a fake that throws on every call, `GET /api/favorites`
+- [x] [US03-5] With seeded rows and a fake that throws on every call, `GET /api/favorites`
   returns 200 with the data, and the client is never called.
 
 ### Frontend
 
-- [ ] [US03-1, US03-3] Add `getFavorites()` and `removeFavorite(mealId)`. Tests in
+- [x] [US03-1, US03-3] Add `getFavorites()` and `removeFavorite(mealId)`. Tests in
   `api.test.ts`:
   - `getFavorites` parses the list.
   - `removeFavorite` sends a DELETE to `/api/favorites/{encoded id}` and resolves on 204
     without reading a body.
-- [ ] [US03-1] Add `useHashRoute` and a nav with "Search" (`#/`) and "My favorites"
+- [x] [US03-1] Add `useHashRoute` and a nav with "Search" (`#/`) and "My favorites"
   (`#/favorites`). `App` switches pages by the hash.
-- [ ] [US03-1] `FavoritesPage` loads on mount with a loading indicator, then shows cards in API
+- [x] [US03-1] `FavoritesPage` loads on mount with a loading indicator, then shows cards in API
   order with picture, name, category and area.
-- [ ] [US03-2] With no favorites, show "No favorites yet. Search for a meal to add one."
-- [ ] [US03-3] On "Remove", the card disappears without a reload when the API returns 204, and
+- [x] [US03-2] With no favorites, show "No favorites yet. Search for a meal to add one."
+- [x] [US03-3] On "Remove", the card disappears without a reload when the API returns 204, and
   also when it returns 404.
-- [ ] [Plan] If removing fails any other way, that card shows "Could not remove this meal.
+- [x] [Plan] If removing fails any other way, that card shows "Could not remove this meal.
   Please try again."
-- [ ] [Plan] If the list fails to load, the page shows "Could not load your favorites. Please try
+- [x] [Plan] If the list fails to load, the page shows "Could not load your favorites. Please try
   again."
-- [ ] [US03] Verify:
+- [x] [US03] Verify:
   - Run the four build and test commands.
   - Check by hand: view the list, remove a favorite, an empty list, the favorites page with
     the network turned off, and a 375px-wide window.
