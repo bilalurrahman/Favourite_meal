@@ -15,7 +15,7 @@ public class SetupTests
 
         Assert.Equal(
             [
-                ("MealId", "TEXT", false, true),
+                ("MealId", "TEXT", true, true),
                 ("Name", "TEXT", true, false),
                 ("Category", "TEXT", false, false),
                 ("Area", "TEXT", false, false),

@@ -1,4 +1,4 @@
-import type { ApiErrorBody, Meal } from './types.ts'
+import type { ApiErrorBody, Favorite, Meal } from './types.ts'
 
 /**
  * Every failed call rejects with an ApiError, except an aborted one, which rejects
@@ -19,6 +19,15 @@ export class ApiError extends Error {
 
 export function searchMeals(query: string, signal?: AbortSignal): Promise<Meal[]> {
   return request<Meal[]>(`/api/meals/search?q=${encodeURIComponent(query)}`, { signal })
+}
+
+/** Saves a meal. The backend looks it up by id and stores what TheMealDB has. */
+export function addFavorite(mealId: string): Promise<Favorite> {
+  return request<Favorite>('/api/favorites', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mealId }),
+  })
 }
 
 async function request<T>(url: string, init: RequestInit): Promise<T> {

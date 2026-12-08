@@ -1,11 +1,19 @@
+using FavoriteMeals.Api.Contracts;
 using FavoriteMeals.Api.Data;
 using FavoriteMeals.Api.Errors;
 using FavoriteMeals.Api.MealDb;
 using FavoriteMeals.Api.Services;
+using Microsoft.AspNetCore.Mvc;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .ConfigureApiBehaviorOptions(options =>
+    {
+        // A body that can't be read (bad JSON, wrong types) gets the { code, message } shape too.
+        options.InvalidModelStateResponseFactory = _ =>
+            new BadRequestObjectResult(ErrorResponse.InvalidBody) { ContentTypes = { "application/json" } };
+    });
 builder.Services.AddHealthChecks();
 builder.Services.AddSingleton(TimeProvider.System);
 
@@ -22,6 +30,7 @@ builder.Services.AddSingleton(services =>
 builder.Services.AddSingleton<DatabaseInitializer>();
 builder.Services.AddSingleton<IFavoritesRepository, FavoritesRepository>();
 builder.Services.AddScoped<MealSearchService>();
+builder.Services.AddScoped<FavoritesService>();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 // UseExceptionHandler() needs a fallback to start. ApiExceptionHandler handles
 // every exception, so this ProblemDetails fallback never writes a response.

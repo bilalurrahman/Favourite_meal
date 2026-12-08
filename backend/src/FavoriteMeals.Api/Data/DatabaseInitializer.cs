@@ -11,7 +11,7 @@ public sealed class DatabaseInitializer(SqliteConnectionFactory connectionFactor
     private const string CreateFavoritesTableSql =
         """
         CREATE TABLE IF NOT EXISTS Favorites (
-            MealId       TEXT PRIMARY KEY,
+            MealId       TEXT NOT NULL PRIMARY KEY,
             Name         TEXT NOT NULL,
             Category     TEXT NULL,
             Area         TEXT NULL,

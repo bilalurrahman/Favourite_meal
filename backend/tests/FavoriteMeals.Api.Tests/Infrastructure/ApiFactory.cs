@@ -10,15 +10,23 @@ namespace FavoriteMeals.Api.Tests.Infrastructure;
 
 /// <summary>
 /// Hosts the API in memory against its own temporary SQLite file, with
-/// <see cref="FakeMealDbClient"/> in place of TheMealDB.
-/// The file is deleted when the factory is disposed.
+/// <see cref="FakeMealDbClient"/> in place of TheMealDB and <see cref="FixedTimeProvider"/>
+/// as the clock. The file is deleted when the factory is disposed, unless
+/// <see cref="KeepDatabaseOnDispose"/> is set.
 /// </summary>
 public sealed class ApiFactory : WebApplicationFactory<Program>
 {
+    /// <summary>The time every test starts at, unless it moves <see cref="Time"/>.</summary>
+    public static readonly DateTimeOffset StartTime = new(2026, 12, 7, 10, 0, 0, 123, TimeSpan.Zero);
+
     private bool _databaseDeleted;
 
-    public string DatabasePath { get; } =
+    /// <summary>Set it to reuse the file of an earlier factory, as a restarted backend would.</summary>
+    public string DatabasePath { get; init; } =
         Path.Combine(Path.GetTempPath(), $"favorite-meals-tests-{Guid.NewGuid():N}.db");
+
+    /// <summary>Leaves the file in place on dispose, so another factory can open it.</summary>
+    public bool KeepDatabaseOnDispose { get; init; }
 
     public string ConnectionString =>
         new SqliteConnectionStringBuilder { DataSource = DatabasePath }.ToString();
@@ -27,6 +35,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 
     public FakeMealDbClient MealDb { get; } = new();
 
+    public FixedTimeProvider Time { get; } = new(StartTime);
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("ConnectionStrings:Favorites", ConnectionString);
@@ -34,6 +44,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         {
             services.RemoveAll<IMealDbClient>();
             services.AddSingleton<IMealDbClient>(MealDb);
+            services.RemoveAll<TimeProvider>();
+            services.AddSingleton<TimeProvider>(Time);
         });
     }
 
@@ -41,7 +53,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     {
         base.Dispose(disposing);
 
-        if (disposing && !_databaseDeleted)
+        if (disposing && !KeepDatabaseOnDispose && !_databaseDeleted)
         {
             _databaseDeleted = true;
 

@@ -35,11 +35,27 @@
   cursor: not-allowed;
 }
 
+.addButton,
 .savedButton {
   font: inherit;
   padding: 0.25rem 0.75rem;
-  border: 1px solid var(--border);
   border-radius: 6px;
+}
+
+.addButton {
+  border: 1px solid transparent;
+  background: var(--accent);
+  color: var(--on-accent);
+  cursor: pointer;
+}
+
+.addButton:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.savedButton {
+  border: 1px solid var(--border);
   background: transparent;
   color: var(--muted);
 }
