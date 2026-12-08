@@ -218,3 +218,18 @@ Found by an independent review of US01 and US02 on 2026-12-08.
   - Check by hand: view the list, remove a favorite, an empty list, the favorites page with
     the network turned off, and a 375px-wide window.
   - Tick the tasks above.
+
+### Review fixes (branch `feature/US03-review-fixes`)
+
+Found by an independent review of US01, US02 and US03 on 2026-12-08.
+
+- [x] [US02-1] An add that ends while a new search is loading still shows its card as saved,
+  even when the new results say `isFavorite: false`. The page keeps the ids it saved.
+- [x] [Plan] When the caller has gone away, the exception handler still logs a real error (not a
+  cancellation), and still writes no response.
+- [x] [US01-6] The test for an aborted search now flushes the old result with `act`, so it fails
+  if the abort check is removed.
+- [x] [DoD] Three test names that pointed at the wrong criterion now use the `Plan` tag.
+- [x] [§4] Decided by the spec owner: the "1 to 10 digits" rule applies to the POST body only.
+  `DELETE /api/favorites/{mealId}` keeps returning 404 `FAVORITE_NOT_FOUND` for any id it doesn't
+  hold, including one that is not digits. No code change.

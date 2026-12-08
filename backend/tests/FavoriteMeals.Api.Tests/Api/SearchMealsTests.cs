@@ -5,6 +5,7 @@ using FavoriteMeals.Api.Errors;
 using FavoriteMeals.Api.MealDb;
 using FavoriteMeals.Api.Tests.Infrastructure;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FavoriteMeals.Api.Tests.Api;
@@ -157,7 +158,7 @@ public class SearchMealsTests
     [InlineData(typeof(OperationCanceledException))]
     [InlineData(typeof(MealDbUnavailableException))]
     [InlineData(typeof(InvalidOperationException))]
-    public async Task US01_4_ExceptionHandler_RequestAborted_WritesNothing(Type exceptionType)
+    public async Task Plan_ExceptionHandler_RequestAborted_WritesNothing(Type exceptionType)
     {
         var handler = new ApiExceptionHandler(NullLogger<ApiExceptionHandler>.Instance);
         using var aborted = new CancellationTokenSource();
@@ -170,6 +171,36 @@ public class SearchMealsTests
 
         Assert.True(handled);
         Assert.Equal(0, context.Response.Body.Length);
+    }
+
+    [Theory]
+    [InlineData(typeof(OperationCanceledException), null)]
+    [InlineData(typeof(MealDbUnavailableException), LogLevel.Warning)]
+    [InlineData(typeof(InvalidOperationException), LogLevel.Error)]
+    public async Task Plan_ExceptionHandler_RequestAborted_StillLogsARealError(
+        Type exceptionType,
+        LogLevel? expectedLevel)
+    {
+        var logger = new RecordingLogger<ApiExceptionHandler>();
+        var handler = new ApiExceptionHandler(logger);
+        using var aborted = new CancellationTokenSource();
+        await aborted.CancelAsync();
+        var context = new DefaultHttpContext { RequestAborted = aborted.Token };
+        context.Response.Body = new MemoryStream();
+        var exception = (Exception)Activator.CreateInstance(exceptionType, "Something failed.")!;
+
+        await handler.TryHandleAsync(context, exception, CancellationToken.None);
+
+        if (expectedLevel is null)
+        {
+            Assert.Empty(logger.Entries);
+        }
+        else
+        {
+            var entry = Assert.Single(logger.Entries);
+            Assert.Equal(expectedLevel, entry.Level);
+            Assert.Same(exception, entry.Exception);
+        }
     }
 
     [Fact]

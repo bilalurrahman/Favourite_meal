@@ -38,7 +38,7 @@ describe('MealCard', () => {
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
   })
 
-  it('US01-1 shows the actions and the error it is given', () => {
+  it('Plan shows the actions and the error it is given', () => {
     render(
       <MealCard
         meal={casserole}
