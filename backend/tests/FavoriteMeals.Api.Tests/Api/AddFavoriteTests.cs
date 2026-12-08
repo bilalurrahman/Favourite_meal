@@ -173,6 +173,25 @@ public class AddFavoriteTests
     }
 
     [Theory]
+    [InlineData("text/plain")]
+    [InlineData("application/x-www-form-urlencoded")]
+    [InlineData("application/xml")]
+    public async Task Section4_Add_BodyThatIsNotJson_Returns400InvalidRequest(string contentType)
+    {
+        await using var factory = new ApiFactory();
+        factory.MealDb.LookupResult = Casserole;
+        using var client = factory.CreateClient();
+
+        var response = await client.PostAsync(
+            FavoritesUrl,
+            new StringContent("""{ "mealId": "52772" }""", Encoding.UTF8, contentType));
+
+        await JsonShape.AssertErrorAsync(response, HttpStatusCode.BadRequest, "INVALID_REQUEST");
+        Assert.Empty(factory.MealDb.Lookups);
+        Assert.Empty(await factory.Database.GetFavoritesAsync());
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData("   ")]
     [InlineData("abc")]

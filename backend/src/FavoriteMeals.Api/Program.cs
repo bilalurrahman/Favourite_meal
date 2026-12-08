@@ -4,13 +4,23 @@ using FavoriteMeals.Api.Errors;
 using FavoriteMeals.Api.MealDb;
 using FavoriteMeals.Api.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers()
+builder.Services.AddControllers(options =>
+    {
+        // Without this filter, a body that isn't JSON gets MVC's own 415 response. Removing it
+        // sends that case to the factory below, so it is a 400 INVALID_REQUEST like any other
+        // malformed body (spec section 4).
+        foreach (var filter in options.Filters.OfType<UnsupportedContentTypeFilter>().ToList())
+        {
+            options.Filters.Remove(filter);
+        }
+    })
     .ConfigureApiBehaviorOptions(options =>
     {
-        // A body that can't be read (bad JSON, wrong types) gets the { code, message } shape too.
+        // A body that can't be read (bad JSON, wrong types, not JSON) gets the { code, message } shape too.
         options.InvalidModelStateResponseFactory = _ =>
             new BadRequestObjectResult(ErrorResponse.InvalidBody) { ContentTypes = { "application/json" } };
     });

@@ -38,10 +38,12 @@ const casserole: Meal = {
 
 function deferred<T>() {
   let resolve!: (value: T) => void
-  const promise = new Promise<T>((r) => {
-    resolve = r
+  let reject!: (reason: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
   })
-  return { promise, resolve }
+  return { promise, resolve, reject }
 }
 
 const casseroleFavorite: Favorite = {
@@ -315,5 +317,38 @@ describe('SearchPage', () => {
     const [casseroleCard] = await screen.findAllByRole('article')
     expect(within(casseroleCard).queryByRole('alert')).not.toBeInTheDocument()
     expect(addButtonOf(casseroleCard)).toBeEnabled()
+  })
+
+  it('US02-1 an add still running when a new search starts keeps its button disabled until it is saved', async () => {
+    const pending = deferred<Favorite>()
+    addFavoriteMock.mockReturnValue(pending.promise)
+    const { user, button, cards } = await renderWithResults([casserole])
+
+    await user.click(addButtonOf(cards[0]))
+    await user.click(button)
+    await waitFor(() => expect(searchMealsMock).toHaveBeenCalledTimes(2))
+    const [casseroleCard] = await screen.findAllByRole('article')
+
+    expect(addButtonOf(casseroleCard)).toBeDisabled()
+    pending.resolve(casseroleFavorite)
+    expect(await within(casseroleCard).findByRole('button', { name: 'Saved' })).toBeDisabled()
+    expect(addFavoriteMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('US02-4 an add that fails after a new search started shows its error once, and the button works again', async () => {
+    const pending = deferred<Favorite>()
+    addFavoriteMock.mockReturnValue(pending.promise)
+    const { user, button, cards } = await renderWithResults([casserole])
+
+    await user.click(addButtonOf(cards[0]))
+    await user.click(button)
+    await waitFor(() => expect(searchMealsMock).toHaveBeenCalledTimes(2))
+    const [casseroleCard] = await screen.findAllByRole('article')
+
+    expect(addButtonOf(casseroleCard)).toBeDisabled()
+    pending.reject(new ApiError(502, 'UPSTREAM_UNAVAILABLE', 'Try again.'))
+    expect(await within(casseroleCard).findByRole('alert')).toHaveTextContent(ADD_FAILED)
+    expect(addButtonOf(casseroleCard)).toBeEnabled()
+    expect(addFavoriteMock).toHaveBeenCalledTimes(1)
   })
 })
