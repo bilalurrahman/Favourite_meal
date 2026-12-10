@@ -1,6 +1,6 @@
 # Search as you type
 
-Status: Draft
+Status: Ready
 
 Change `Status` to `Ready` once you have read this and agree with it.
 
