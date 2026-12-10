@@ -60,15 +60,21 @@ function findSpecFiles(dir, depth = 0, found = []) {
   return found;
 }
 
-// Checkbox tasks, grouped under the nearest heading above them.
+// Checkbox tasks, grouped under the nearest heading above them. Each group
+// also keeps the headings it sits under (outermost first), so a "### Backend"
+// group under "## US01: Search meals" can still be tied to US01.
 function parseTasks(text) {
   const groups = [];
-  let current = { heading: "", tasks: [] };
+  const open = []; // headings above the current line: { level, text }
+  let current = { heading: "", parents: [], tasks: [] };
   for (const line of text.split(/\r?\n/)) {
-    const h = line.match(/^#{1,6}\s+(.*)$/);
+    const h = line.match(/^(#{1,6})\s+(.*)$/);
     if (h) {
       if (current.tasks.length) groups.push(current);
-      current = { heading: h[1].trim(), tasks: [] };
+      const level = h[1].length;
+      while (open.length && open[open.length - 1].level >= level) open.pop();
+      current = { heading: cleanInline(h[2]), parents: open.map((o) => o.text), tasks: [] };
+      open.push({ level, text: current.heading });
       continue;
     }
     const t = line.match(/^\s*[-*]\s+\[( |x|X)\]\s+(.*)$/);
@@ -142,8 +148,12 @@ function featureFromFolder(specFile) {
   };
 }
 
+// A heading that starts with an ID, such as "US01: Search meals" or "12 Login".
+const HEADING_ID = /^((?:[A-Za-z]{1,6}-?)?\d+)\b[:\s\-]*(.*)$/;
+
 // A single spec with one big task list (docs/spec.md + docs/tasks.md):
-// show one card per heading group in the task list.
+// show one card per heading group in the task list. A group whose own heading
+// has no ID takes the ID of the nearest heading above it that has one.
 function featuresFromSharedTasks(specFile) {
   const dir = path.dirname(specFile);
   let files = [];
@@ -155,9 +165,10 @@ function featuresFromSharedTasks(specFile) {
     const full = path.join(dir, f);
     for (const g of parseTasks(read(full))) {
       const done = g.tasks.filter((t) => t.done).length;
-      const idm = g.heading.match(/^((?:[A-Za-z]{1,6}-?)?\d+)\b[:\s\-]*(.*)$/);
+      const idm = g.heading.match(HEADING_ID);
+      const parentIdm = [...g.parents].reverse().map((p) => p.match(HEADING_ID)).find(Boolean);
       out.push({
-        id: idm ? idm[1] : "",
+        id: idm ? idm[1] : parentIdm ? parentIdm[1] : "",
         title: (idm && idm[2]) ? idm[2] : (g.heading || humanize(f.replace(/\.md$/i, ""))),
         where: rel(full),
         status: "",
