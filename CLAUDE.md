@@ -77,3 +77,4 @@ If a command changes during scaffolding, update this table in the same commit.
 - Update `docs/tasks.md` as tasks are completed.
 - Commit messages start with the story ID, for example
   `US01: add meal search endpoint`.
+- After finishing any stage or ticking tasks, run: node tools/dashboard.mjs

@@ -3,3 +3,4 @@ obj/
 App_Data/
 node_modules/
 dist/
+dashboard.html
