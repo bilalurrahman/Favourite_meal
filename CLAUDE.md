@@ -1,6 +1,8 @@
 # Favorite Meals: project rules
 
-Read `docs/spec.md` before any work. It is the source of truth.
+Read `docs/spec.md` before any work. It describes the app as it is today.
+New work is specified one feature at a time in `docs/specs/`. See "Features"
+below.
 
 ## Stack
 
@@ -16,9 +18,11 @@ Do not add other frameworks or packages without asking first.
 
 ```
 /CLAUDE.md
-/docs/spec.md        requirements (human-owned)
-/docs/plan.md        technical plan (agent drafts, human approves)
-/docs/tasks.md       task list with status
+/docs/spec.md        the app as it is today: scope, API contract, data model
+/docs/plan.md        plan for version 1 (US01 to US03), kept as history
+/docs/tasks.md       tasks for version 1, kept as history
+/docs/specs/         one folder per feature, see "Features"
+/tools/dashboard.mjs builds dashboard.html, the progress board
 /backend/src/FavoriteMeals.Api/
 /backend/tests/FavoriteMeals.Api.Tests/
 /frontend/
@@ -65,15 +69,50 @@ If a command changes during scaffolding, update this table in the same commit.
 - The frontend calls only the backend, never TheMealDB.
 - Plain CSS or CSS modules. No UI component library.
 
+## Features
+
+Every new feature or change gets its own folder:
+
+```
+docs/specs/<ID>-<short-name>/
+  spec.md     what and why (human-owned)
+  plan.md     how (agent drafts, human approves)
+  tasks.md    checkbox task list (agent keeps it current)
+```
+
+- IDs continue the sequence: US04, US05, and so on. Never reuse an ID.
+- `spec.md` has a `Status:` line near the top: `Draft`, `Ready` or `Done`.
+  Only the human changes it.
+- Do not plan a feature whose status is `Draft`. Do not write code before its
+  plan is approved.
+- A change to a finished feature is a new feature with a new ID. Do not edit
+  the spec of a feature whose status is `Done`.
+- Do not add new stories to `docs/spec.md`. When a feature changes the scope,
+  API contract or data model, update sections 2 to 5 of `docs/spec.md` in the
+  same pull request, so that file always describes the current app.
+
+When asked to add a new feature:
+
+1. Create the next folder under `docs/specs/`.
+2. Copy `docs/specs/_TEMPLATE/spec.md` into it and fill it in from the
+   description given. Mark every assumption `[confirm]` and list the open
+   questions. Set `Status: Draft`.
+3. Run `node tools/dashboard.mjs`, then stop and wait for the human.
+
+The prompts for planning, implementing and reviewing a feature are in
+`docs/specs/README.md`.
+
 ## Working rules
 
-- Work on one story at a time, on a branch named `feature/US0X-short-name`.
+- Work on one feature at a time, on a branch named
+  `feature/<ID>-<short-name>`.
 - Write the failing tests first, then the code.
 - Stay inside the story's scope. If something outside it looks wrong, report
   it instead of changing it.
 - If the spec is unclear or seems wrong, stop and ask. Do not guess.
 - Before saying work is done, run the build and test commands and show the
   output.
-- Update `docs/tasks.md` as tasks are completed.
+- Tick tasks in the feature's `tasks.md` as they are completed.
 - Commit messages start with the story ID, for example
   `US01: add meal search endpoint`.
+- After finishing any stage or ticking tasks, run: node tools/dashboard.mjs
