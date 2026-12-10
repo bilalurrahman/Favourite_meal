@@ -373,7 +373,8 @@ describe('SearchPage', () => {
 })
 
 // US04 tests run on fake timers, so no test waits in real time. They check the page with
-// getBy/queryBy after act: findBy and waitFor poll with timers, which the fake clock stops.
+// getBy/queryBy after act, so only pause() moves the clock. findBy and waitFor would move it
+// too while they poll, and could fire the 400 ms timer behind the test's back.
 describe('SearchPage search as you type', () => {
   beforeEach(() => {
     vi.useFakeTimers()
@@ -451,6 +452,17 @@ describe('SearchPage search as you type', () => {
     await pause()
 
     expect(screen.getByText(message)).toBeInTheDocument()
+  })
+
+  it('US04-1 exactly 2 trimmed characters are enough for a pause to search', async () => {
+    searchMealsMock.mockResolvedValue([])
+    const { user, input } = renderTypingPage()
+
+    await user.type(input, ' ab ')
+    await pause()
+
+    expect(searchMealsMock).toHaveBeenCalledTimes(1)
+    expect(searchMealsMock).toHaveBeenCalledWith('ab', expect.any(AbortSignal))
   })
 
   it('US04-2 typing keeps postponing the search, and each pause sends one request', async () => {
@@ -627,6 +639,27 @@ describe('SearchPage search as you type', () => {
 
     await act(async () => pending.resolve([casserole]))
     expect(screen.queryByRole('article')).not.toBeInTheDocument()
+  })
+
+  it('US04-5 an add still running when the text drops below 2 stays pending', async () => {
+    const pendingAdd = deferred<Favorite>()
+    addFavoriteMock.mockReturnValue(pendingAdd.promise)
+    searchMealsMock.mockResolvedValue([casserole])
+    const { user, input } = renderTypingPage()
+
+    await user.type(input, 'teriyaki')
+    await pause()
+    await user.click(addButtonOf(screen.getByRole('article')))
+    await user.clear(input)
+    expect(screen.queryByRole('article')).not.toBeInTheDocument()
+
+    await user.type(input, 'teriyaki')
+    await pause()
+    expect(addButtonOf(screen.getByRole('article'))).toBeDisabled()
+
+    await act(async () => pendingAdd.resolve(casseroleFavorite))
+    expect(screen.getByRole('button', { name: 'Saved' })).toBeDisabled()
+    expect(addFavoriteMock).toHaveBeenCalledTimes(1)
   })
 
   it('Plan a timer still waiting when the page closes never runs the search', async () => {

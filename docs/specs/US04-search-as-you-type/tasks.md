@@ -29,3 +29,21 @@ when its tests pass. `Plan` marks a supporting test or change from `plan.md`.
   effect clears the timer.
 - [x] Verify: frontend tests and build, backend build and tests. Paste the output, check by hand
   in the browser, and run `node tools/dashboard.mjs`.
+
+## US04 Review fixes
+
+From the review of `e655d8f..HEAD`. The review found no bugs. These close test gaps.
+
+- [x] [US04-1] Test: exactly 2 trimmed characters are enough for a pause to search. No test
+  covered the 2-character boundary on the timer path. Check: it fails if the code resets at 2.
+- [x] [US04-5] Test: an add still running when the text drops below 2 stays pending (plan
+  decision 2). Check: it fails if `resetSearch` drops pending adds.
+- [x] [Plan] Correct the comment above the US04 tests. With the `jest` stub, `findBy` and
+  `waitFor` would move the fake clock themselves, which is why the tests don't use them.
+- [x] Verify: frontend tests, build and lint, backend build and tests, and
+  `node tools/dashboard.mjs`.
+
+Not changed: pressing Enter or Search again on the text that was just searched runs the search
+again. That is US01 behavior, US04-4 only asks for the waiting timer to be cancelled, and the
+test `US02-4 a new search clears the errors shown on the previous cards` depends on it. It is
+also how the user retries after "Meal search is unavailable".
