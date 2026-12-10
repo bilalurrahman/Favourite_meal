@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { addFavorite, ApiError, searchMeals } from '../api/api.ts'
 import type { Favorite, Meal } from '../api/types.ts'
 import { SearchPage } from './SearchPage.tsx'
@@ -204,8 +204,8 @@ describe('SearchPage', () => {
 
     await user.type(input, 'salmon')
     await user.click(button)
-    await user.clear(input)
-    await user.type(input, 'casserole')
+    // Keep 2 or more characters: dropping below 2 would abort the search by itself (US04-5).
+    await user.type(input, ' bowl')
     await user.click(button)
 
     const firstSignal = searchMealsMock.mock.calls[0][1]
@@ -369,5 +369,273 @@ describe('SearchPage', () => {
     expect(await within(casseroleCard).findByRole('alert')).toHaveTextContent(ADD_FAILED)
     expect(addButtonOf(casseroleCard)).toBeEnabled()
     expect(addFavoriteMock).toHaveBeenCalledTimes(1)
+  })
+})
+
+// US04 tests run on fake timers, so no test waits in real time. They check the page with
+// getBy/queryBy after act: findBy and waitFor poll with timers, which the fake clock stops.
+describe('SearchPage search as you type', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    // Testing Library ends every user-event call by waiting on a setTimeout(0). It moves the
+    // fake clock past that wait only when it finds Jest, so give it the one call it makes.
+    vi.stubGlobal('jest', {
+      advanceTimersByTime: (ms: number) => {
+        vi.advanceTimersByTime(ms)
+      },
+    })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
+
+  function renderTypingPage() {
+    const user = userEvent.setup({
+      advanceTimers: (ms) => {
+        vi.advanceTimersByTime(ms)
+      },
+    })
+    const { unmount } = render(<SearchPage />)
+    return {
+      user,
+      unmount,
+      input: screen.getByLabelText('Meal name'),
+      button: screen.getByRole('button', { name: 'Search' }),
+    }
+  }
+
+  /** Lets `ms` pass on the fake clock, and lets React finish what the timers started. */
+  async function pause(ms = 400) {
+    await act(() => vi.advanceTimersByTimeAsync(ms))
+  }
+
+  it('US04-1 after a 400 ms pause the search runs without the button', async () => {
+    const pending = deferred<Meal[]>()
+    searchMealsMock.mockReturnValue(pending.promise)
+    const { user, input } = renderTypingPage()
+
+    await user.type(input, '  teriyaki ')
+    await pause(399)
+    expect(searchMealsMock).not.toHaveBeenCalled()
+
+    await pause(1)
+    expect(searchMealsMock).toHaveBeenCalledTimes(1)
+    expect(searchMealsMock).toHaveBeenCalledWith('teriyaki', expect.any(AbortSignal))
+    expect(screen.getByRole('status')).toHaveTextContent('Searching')
+
+    await act(async () => pending.resolve([salmon, { ...casserole, isFavorite: true }]))
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    const [salmonCard, casseroleCard] = screen.getAllByRole('article')
+    expect(addButtonOf(salmonCard)).toBeEnabled()
+    expect(within(casseroleCard).getByRole('button', { name: 'Saved' })).toBeDisabled()
+  })
+
+  it.each([
+    {
+      name: 'no-results',
+      result: () => Promise.resolve([]),
+      message: "No meals found for 'zzqqxx'",
+    },
+    {
+      name: 'unavailable',
+      result: () => Promise.reject(new ApiError(502, 'UPSTREAM_UNAVAILABLE', 'Try again.')),
+      message: 'Meal search is unavailable right now. Please try again.',
+    },
+  ])('US04-1 a search run by a pause shows the $name message', async ({ result, message }) => {
+    searchMealsMock.mockImplementation(result)
+    const { user, input } = renderTypingPage()
+
+    await user.type(input, 'zzqqxx')
+    await pause()
+
+    expect(screen.getByText(message)).toBeInTheDocument()
+  })
+
+  it('US04-2 typing keeps postponing the search, and each pause sends one request', async () => {
+    searchMealsMock.mockResolvedValue([])
+    const { user, input } = renderTypingPage()
+
+    await user.type(input, 'ter')
+    await pause(300)
+    await user.type(input, 'iya')
+    await pause(300)
+    await user.type(input, 'ki')
+    await pause(399)
+    expect(searchMealsMock).not.toHaveBeenCalled()
+
+    await pause(1)
+    expect(searchMealsMock).toHaveBeenCalledTimes(1)
+    expect(searchMealsMock).toHaveBeenLastCalledWith('teriyaki', expect.any(AbortSignal))
+
+    await pause(2000)
+    expect(searchMealsMock).toHaveBeenCalledTimes(1)
+
+    await user.type(input, ' bowl')
+    await pause()
+    expect(searchMealsMock).toHaveBeenCalledTimes(2)
+    expect(searchMealsMock).toHaveBeenLastCalledWith('teriyaki bowl', expect.any(AbortSignal))
+  })
+
+  it('US04-2 a trailing space does not restart the timer or send another request', async () => {
+    searchMealsMock.mockResolvedValue([])
+    const { user, input } = renderTypingPage()
+
+    await user.type(input, 'teriyaki')
+    await pause(300)
+    await user.type(input, '   ')
+    await pause(100)
+    expect(searchMealsMock).toHaveBeenCalledTimes(1)
+    expect(searchMealsMock).toHaveBeenLastCalledWith('teriyaki', expect.any(AbortSignal))
+
+    await pause(1000)
+    expect(searchMealsMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('US04-2 a pause on the same text as the last search sends it again', async () => {
+    searchMealsMock.mockResolvedValue([])
+    const { user, input } = renderTypingPage()
+
+    await user.type(input, 'teriyaki')
+    await pause()
+    await user.type(input, 'x{Backspace}')
+    await pause()
+
+    expect(input).toHaveValue('teriyaki')
+    expect(searchMealsMock).toHaveBeenCalledTimes(2)
+    expect(searchMealsMock).toHaveBeenLastCalledWith('teriyaki', expect.any(AbortSignal))
+  })
+
+  it.each(['Enter', 'the Search button'])(
+    'US04-4 %s searches at once and cancels the pending timer',
+    async (how) => {
+      searchMealsMock.mockResolvedValue([])
+      const { user, input, button } = renderTypingPage()
+
+      await user.type(input, 'teriyaki')
+      if (how === 'Enter') await user.keyboard('{Enter}')
+      else await user.click(button)
+
+      expect(searchMealsMock).toHaveBeenCalledTimes(1)
+      expect(searchMealsMock).toHaveBeenCalledWith('teriyaki', expect.any(AbortSignal))
+
+      await pause(1000)
+      expect(searchMealsMock).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  it.each(['before', 'after'])(
+    'US04-3 an older response that arrives %s the newer one is never shown',
+    async (order) => {
+      const older = deferred<Meal[]>()
+      const newer = deferred<Meal[]>()
+      searchMealsMock.mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise)
+      const { user, input } = renderTypingPage()
+
+      await user.type(input, 'salmon')
+      await pause()
+      await user.type(input, ' bowl')
+      await pause()
+
+      expect(searchMealsMock).toHaveBeenCalledTimes(2)
+      expect(searchMealsMock.mock.calls[0][1]?.aborted).toBe(true)
+
+      if (order === 'before') {
+        await act(async () => older.resolve([salmon]))
+        expect(screen.getByRole('status')).toHaveTextContent('Searching')
+        expect(screen.queryByRole('article')).not.toBeInTheDocument()
+        await act(async () => newer.resolve([casserole]))
+      } else {
+        await act(async () => newer.resolve([casserole]))
+        await act(async () => older.resolve([salmon]))
+      }
+
+      expect(screen.getByRole('heading', { name: 'Teriyaki Chicken Casserole' })).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'Honey Teriyaki Salmon' })).not.toBeInTheDocument()
+    },
+  )
+
+  it('US04-5 a pause with fewer than 2 trimmed characters sends no request', async () => {
+    const { user, input } = renderTypingPage()
+
+    await user.type(input, ' a ')
+    await pause(1000)
+
+    expect(searchMealsMock).not.toHaveBeenCalled()
+  })
+
+  it('US04-5 dropping below 2 characters cancels the pending timer', async () => {
+    const { user, input } = renderTypingPage()
+
+    await user.type(input, 'teriyaki')
+    await pause(300)
+    await user.clear(input)
+    await user.type(input, 'a')
+    await pause(1000)
+
+    expect(searchMealsMock).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    {
+      what: 'results',
+      result: () => Promise.resolve([casserole]),
+      shown: () => screen.getByRole('article'),
+    },
+    {
+      what: 'no-results message',
+      result: () => Promise.resolve([]),
+      shown: () => screen.getByText("No meals found for 'teriyaki'"),
+    },
+    {
+      what: 'unavailable message',
+      result: () => Promise.reject(new ApiError(502, 'UPSTREAM_UNAVAILABLE', 'Try again.')),
+      shown: () => screen.getByRole('alert'),
+    },
+  ])('US04-5 dropping below 2 characters clears the $what', async ({ result, shown }) => {
+    searchMealsMock.mockImplementation(result)
+    const { user, input } = renderTypingPage()
+
+    await user.type(input, 'teriyaki')
+    await pause()
+    expect(shown()).toBeInTheDocument()
+
+    await user.type(input, '{Backspace>7/}')
+    await pause(1000)
+
+    expect(input).toHaveValue('t')
+    expect(screen.queryByRole('article')).not.toBeInTheDocument()
+    expect(screen.queryByText(/No meals found/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(searchMealsMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('US04-5 dropping below 2 characters aborts a running search, and its response is never shown', async () => {
+    const pending = deferred<Meal[]>()
+    searchMealsMock.mockReturnValue(pending.promise)
+    const { user, input } = renderTypingPage()
+
+    await user.type(input, 'teriyaki')
+    await pause()
+    expect(screen.getByRole('status')).toHaveTextContent('Searching')
+
+    await user.clear(input)
+    expect(searchMealsMock.mock.calls[0][1]?.aborted).toBe(true)
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+
+    await act(async () => pending.resolve([casserole]))
+    expect(screen.queryByRole('article')).not.toBeInTheDocument()
+  })
+
+  it('Plan a timer still waiting when the page closes never runs the search', async () => {
+    const { user, input, unmount } = renderTypingPage()
+
+    await user.type(input, 'teriyaki')
+    unmount()
+    await pause(1000)
+
+    expect(searchMealsMock).not.toHaveBeenCalled()
   })
 })
